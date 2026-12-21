@@ -84,6 +84,8 @@ actor WhisperEngine: Transcribing {
         let config = WhisperKitConfig(
             model: modelName,
             modelFolder: modelFolderURL.path,
+            // WhisperKit otherwise opens ~/Documents/huggingface on first use.
+            tokenizerFolder: modelStore.whisperModelDirectory,
             verbose: false,
             logLevel: .none,
             load: true,
@@ -105,13 +107,27 @@ actor WhisperEngine: Transcribing {
         try await ensureLoaded()
     }
 
+    /// A provisional result from a short rolling window. Avoid expensive retries.
+    func preview(samples: [Float], language: String?) async throws -> String {
+        let box = try await pipeline()
+        try Task.checkCancellation()
+        let options = DecodingOptions(
+            task: .transcribe, language: language, temperatureFallbackCount: 0,
+            sampleLength: 96, detectLanguage: language == nil, skipSpecialTokens: true,
+            withoutTimestamps: true, windowClipTime: 0.3, concurrentWorkerCount: 1
+        )
+        let results = try await box.value.transcribe(audioArray: AudioTrimming.trimLeadingSilence(samples), decodeOptions: options)
+        return results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     func transcribe(samples: [Float], language: String?) async throws -> String {
         let box = try await pipeline()
         Log.info("WhisperEngine:transcribing \(samples.count) samples (\(Double(samples.count)/16000.0)s), language=\(language ?? "auto")")
         let options = DecodingOptions(
             task: .transcribe,
             language: language,
-            detectLanguage: language == nil
+            detectLanguage: language == nil,
+            windowClipTime: samples.count <= 16_000 ? 0.3 : 1.0
         )
         let results = try await box.value.transcribe(audioArray: samples, decodeOptions: options)
         return results.map(\.text).joined(separator: " ")

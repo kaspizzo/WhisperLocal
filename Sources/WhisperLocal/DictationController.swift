@@ -23,25 +23,16 @@ final class DictationController: ObservableObject {
     /// Set to `false` to skip LLM post-processing even when a `postProcessor` is available.
     var llmEnabled: Bool = true
 
-    /// Push-to-talk: hold the hotkey while speaking. Toggle: tap to start, tap
-    /// again (or stay silent for `silenceTimeoutSeconds`) to stop.
     var recordingMode: RecordingMode = .toggle
-
-    /// Auto-stop threshold for toggle mode: stop after this many seconds with the
-    /// audio level continuously below `silenceLevelThreshold`.
-    var silenceTimeoutSeconds: TimeInterval = 2.0
-
-    /// RMS level under which audio counts as silence.
-    var silenceLevelThreshold: Float = 0.01
-
-    /// Hard cap on recording duration in both modes (safety against runaway
-    /// sessions, and the recorder only buffers this much audio).
     var maxRecordingSeconds: TimeInterval = 60
-
+    var defaults = UserDefaults.standard
     private var recordingMonitor: Task<Void, Never>?
+    private var previewTask: Task<Void, Never>?
     private var levelSubscription: AnyCancellable?
-    private var lastLoudAt: Date = Date()
-    private var recordingStartedAt: Date = Date()
+    private var activity = RecordingActivity()
+    private var language: String?
+    private var summarize = false
+    private let summarizer = LLMPostProcessor(timeoutSeconds: 6, summarize: true)
 
     init(
         recorder: any Recording,
@@ -100,48 +91,58 @@ final class DictationController: ObservableObject {
         }
     }
 
-    /// Enforces `maxRecordingSeconds` in both modes; in toggle mode also
-    /// auto-stops after `silenceTimeoutSeconds` of silence.
     private func startRecordingMonitor() {
-        recordingStartedAt = Date()
-        lastLoudAt = Date()
-
-        // Track the level on the main actor.
+        let start = ProcessInfo.processInfo.systemUptime
+        let auto = recordingMode == .toggle
+        let lead = auto ? (defaults.object(forKey: Preferences.leadKey) as? Int ?? Preferences.defaultLead) : 0
+        let pause = auto ? (defaults.object(forKey: Preferences.pauseKey) as? Int ?? Preferences.defaultPause) : 0
+        let preview = defaults.object(forKey: Preferences.previewKey) as? Bool ?? true
+        language = Preferences.language
+        summarize = llmEnabled && defaults.bool(forKey: Preferences.summaryKey)
+        activity = RecordingActivity()
         levelSubscription = recorder.levelPublisher
             .receive(on: RunLoop.main)
             .sink { [weak self] level in
-                guard let self else { return }
-                if level >= self.silenceLevelThreshold {
-                    self.lastLoudAt = Date()
-                }
+                self?.activity.observe(level: level, at: ProcessInfo.processInfo.systemUptime - start)
             }
 
-        recordingMonitor?.cancel()
-        let silenceTimeout = silenceTimeoutSeconds
-        let maxDuration = maxRecordingSeconds
-        let stopsOnSilence = recordingMode == .toggle
         recordingMonitor = Task { [weak self] in
+            var nextPreview: TimeInterval = 1.0
+            var lastPreviewSound: TimeInterval = -1
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 200_000_000) // 200 ms
-                guard let self else { return }
-                if Task.isCancelled { return }
-                let now = Date()
-                let silenceFor = now.timeIntervalSince(self.lastLoudAt)
-                let recordingFor = now.timeIntervalSince(self.recordingStartedAt)
-                if self.state != .recording { return }
-                if recordingFor > maxDuration {
-                    Log.info("DictationController:max duration reached (\(maxDuration)s)")
-                    self.triggerStopFromMonitor()
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled, let self, self.state == .recording else { return }
+                let elapsed = ProcessInfo.processInfo.systemUptime - start
+                let remaining = activity.remaining(at: elapsed, lead: lead, pause: pause, limit: maxRecordingSeconds)
+                if remaining <= 0 {
+                    triggerStopFromMonitor()
                     return
                 }
-                // Require at least 1 s of recording before silence can trigger,
-                // so a brief lead-in pause does not abort the take.
-                if stopsOnSilence && recordingFor > 1.0 && silenceFor >= silenceTimeout {
-                    Log.info("DictationController:silence \(String(format: "%.2f", silenceFor))s — auto-stop")
-                    self.triggerStopFromMonitor()
-                    return
+                let seconds = Int(ceil(remaining))
+                let display = seconds <= 3 ? seconds : nil
+                if overlay.state.countdown != display { overlay.state.countdown = display }
+                if overlay.state.heardSpeech != activity.hasSpeech {
+                    overlay.state.heardSpeech = activity.hasSpeech
                 }
+                guard preview, activity.hasSpeech, let lastSound = activity.lastSound,
+                      lastSound > lastPreviewSound, elapsed >= nextPreview, previewTask == nil else { continue }
+                lastPreviewSound = lastSound
+                nextPreview = elapsed + 1.0
+                startPreview()
             }
+        }
+    }
+
+    /// Keep a single decode in flight. A slow Mac skips ticks instead of queuing audio.
+    private func startPreview() {
+        let samples = recorder.recentSamples(limit: 16_000 * 10)
+        guard samples.count >= 8_000 else { return }
+        previewTask = Task { [weak self, transcriber, language] in
+            let draft = try? await transcriber.preview(samples: samples, language: language)
+            guard !Task.isCancelled, let self, self.state == .recording else { return }
+            self.previewTask = nil
+            guard let draft, !draft.isEmpty else { return }
+            self.overlay.state.preview = String(draft.suffix(300))
         }
     }
 
@@ -165,11 +166,18 @@ final class DictationController: ObservableObject {
         guard state == .recording else { return }
         stopRecordingMonitor()
         state = .transcribing
+        let pending = previewTask
+        previewTask = nil
+        pending?.cancel()
         let capturedSamples = recorder.stop()
+        overlay.state.phase = .transcribing
+        overlay.clearPreview()
+        // Actors can re-enter across await. Do not start a second WhisperKit decode.
+        await pending?.value
 
         // Trim trailing silence (captured by the auto-stop) before transcription
         // so Whisper doesn't hallucinate "outro" phrases over the silence.
-        let samples = AudioTrimming.trimTrailingSilence(capturedSamples)
+        let samples = AudioTrimming.trimLeadingSilence(AudioTrimming.trimTrailingSilence(capturedSamples))
         let durationSeconds = Double(samples.count) / 16_000.0
         Log.info("DictationController:captured \(capturedSamples.count) samples, trimmed to \(samples.count) (\(String(format: "%.2f", durationSeconds))s)")
 
@@ -188,11 +196,9 @@ final class DictationController: ObservableObject {
             return
         }
 
-        overlay.state.phase = .transcribing
-
         let transcript: String
         do {
-            transcript = try await transcriber.transcribe(samples: samples, language: Preferences.language)
+            transcript = try await transcriber.transcribe(samples: samples, language: language)
         } catch {
             await fail(message: "Transcription failed")
             return
@@ -210,8 +216,9 @@ final class DictationController: ObservableObject {
         var text = raw
         if llmEnabled, let post = postProcessor {
             state = .postProcessing
-            overlay.state.phase = .postProcessing
-            text = (try? await post.clean(text: raw)) ?? raw
+            overlay.state.phase = summarize ? .summarizing : .postProcessing
+            let processor: any TextCleaning = summarize ? summarizer : post
+            text = (try? await processor.clean(text: raw)) ?? raw
         }
 
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

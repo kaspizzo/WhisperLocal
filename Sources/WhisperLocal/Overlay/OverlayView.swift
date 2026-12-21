@@ -4,16 +4,32 @@ struct OverlayView: View {
     @ObservedObject var state: OverlayState
 
     var body: some View {
-        HStack(spacing: 12) {
-            indicator
-            Text(label)
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .lineLimit(1)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                indicator
+                Text(label)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .lineLimit(1)
+                if state.phase == .recording, let seconds = state.countdown {
+                    Spacer()
+                    Text("Stops in \(seconds)s")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if state.phase == .recording && !state.preview.isEmpty {
+                Text(verbatim: state.preview)
+                    .font(.system(size: 16))
+                    .lineLimit(3)
+                    .truncationMode(.head)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .frame(minWidth: 160, maxWidth: 360)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .padding(.horizontal, 4)
     }
 
     @ViewBuilder private var indicator: some View {
@@ -22,7 +38,7 @@ struct OverlayView: View {
             ProgressView(value: progress)
                 .progressViewStyle(.circular)
                 .controlSize(.small)
-        case .loadingModel, .transcribing, .postProcessing:
+        case .loadingModel, .transcribing, .postProcessing, .summarizing:
             ProgressView().controlSize(.small)
         case .recording:
             Circle().fill(.red).frame(width: 10, height: 10)
@@ -43,9 +59,10 @@ struct OverlayView: View {
         case .downloadingModel(let progress):
             return String(format: "Downloading model %.0f%%", progress * 100)
         case .loadingModel: return "Loading model\u{2026}"
-        case .recording: return "Recording\u{2026}"
+        case .recording: return state.heardSpeech ? "Recording…" : "Listening…"
         case .transcribing: return "Transcribing\u{2026}"
         case .postProcessing: return "Cleaning up\u{2026}"
+        case .summarizing: return "Summarizing…"
         case .injecting: return "Inserting"
         case .error(let msg): return msg
         }

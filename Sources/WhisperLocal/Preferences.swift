@@ -1,6 +1,13 @@
 import Foundation
 
 enum Preferences {
+    static let leadKey = "WhisperLocal.leadSeconds"
+    static let pauseKey = "WhisperLocal.pauseSeconds"
+    static let previewKey = "WhisperLocal.livePreview"
+    static let summaryKey = "WhisperLocal.summarize"
+    static let defaultLead = 20
+    static let defaultPause = 6
+
     private static let llmKey = "WhisperLocal.llmEnabled"
     private static let hotkeyKey = "WhisperLocal.hotkey"
     private static let inputDeviceKey = "WhisperLocal.inputDeviceUID"

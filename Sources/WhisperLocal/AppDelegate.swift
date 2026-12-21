@@ -100,28 +100,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.modelStatus.modelName = whisper.modelName
 
         // Kick off model warmup so the first transcription does not stall on download.
-        Task { [weak self] in
+        Task { [weak self, weak c] in
             guard let self else { return }
             let overlay = self.overlay
             let status = Self.modelStatus
             await whisper.setProgressHandlers(
-                onDownloadProgress: { progress in
+                onDownloadProgress: { [weak c] progress in
                     Task { @MainActor in
                         status.phase = .downloading(progress: progress)
+                        guard c?.state == .idle else { return }
                         overlay.state.phase = .downloadingModel(progress: progress)
                         overlay.show()
                     }
                 },
-                onLoadStarted: {
+                onLoadStarted: { [weak c] in
                     Task { @MainActor in
                         status.phase = .loading
+                        guard c?.state == .idle else { return }
                         overlay.state.phase = .loadingModel
                     }
                 },
-                onReady: {
+                onReady: { [weak c] in
                     Task { @MainActor in
                         status.phase = .ready
-                        overlay.hide()
+                        if c?.state == .idle { overlay.hide() }
                     }
                 }
             )
@@ -130,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 await MainActor.run {
                     status.phase = .error(error.localizedDescription)
+                    guard c?.state == .idle else { return }
                     overlay.state.phase = .error("Model load failed: \(error.localizedDescription)")
                 }
                 Log.info("WhisperLocal: warmup error: \(error)")

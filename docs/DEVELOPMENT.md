@@ -62,7 +62,9 @@ The first transcription takes ~2–5 minutes because the Whisper model (~600 MB)
 
 ## Usage modes
 
-The default mode is **Toggle**. The first hotkey tap starts recording; recording stops when you either tap the hotkey again or stay silent for ~2 seconds. A hard 60-second cap prevents runaway sessions.
+Toggle mode waits up to 20 seconds for the first words. After sustained sound it waits for a six-second pause. A second double tap stops the recording immediately. All modes stop after 60 seconds including lead-in. The Recording settings allow longer pauses or manual stop.
+
+Live preview runs one WhisperKit pass at a time on up to ten seconds of recent audio. A new pass starts at most once per second when new activity arrives. The panel only shows the last few lines. Stopping capture cancels the draft and waits for it to finish before decoding the full take. Only the final transcript reaches Apple Intelligence and the original field. Preview text stays out of logs and clears on stop.
 
 The alternative is classic **Push-to-talk**: hold the hotkey while speaking, release to finish. Switch in Settings → Hotkey → Mode.
 
@@ -78,7 +80,7 @@ Click the menu bar icon → **Settings…**
 | **Microphone** | Pick an input device (Built-in, USB, Bluetooth) or follow the system default. Refresh button to rescan. |
 | **Language** | Auto-detect / German / English. Auto can mispick on very short utterances — set explicitly if you only speak one. |
 | **Hotkey** | Capture a new combo. Mode: Push-to-talk or Toggle. |
-| **Post-processing** | Toggle the FoundationModels LLM cleanup (default on). When off, the app inserts the raw Whisper transcript. |
+| **After recording** | Choose cleanup, summarization or plain transcription with Apple Intelligence off. |
 | **Startup** | Launch at login via `SMAppService`. Live status indicator. |
 | **Permissions** | Status of Mic / Accessibility / Input Monitoring with one-click "Open Settings" buttons. Polls every second so the state updates as you grant. |
 | **Logs** | In-app log viewer — last 500 entries. Color-coded by level. Copy + Clear buttons. |
@@ -88,7 +90,7 @@ Click the menu bar icon → **Settings…**
 - **Nothing leaves your Mac at runtime.** Whisper runs locally via CoreML. The optional LLM cleanup uses Apple's on-device FoundationModels which run in a sandboxed XPC process. Audio is never transmitted.
 - The app does not collect analytics or send crash reports.
 - **Update check:** only when you pick **Check for Updates…** in the menu bar menu, the app asks GitHub's public API for the latest release (`api.github.com/repos/marco-scheffler/WhisperLocal/releases/latest`). It never checks on its own, and nothing about you or your Mac is sent beyond what any HTTPS request carries.
-- **First-launch download:** the Whisper model (~600 MB) is fetched from `argmaxinc/whisperkit-coreml` on HuggingFace and cached in `~/Library/Application Support/io.github.marco-scheffler.WhisperLocal/Models/`. After that the only network request is the manual update check.
+- **First-launch download:** the Whisper model (~600 MB) and its tokenizer are fetched from `argmaxinc/whisperkit-coreml` and `openai/whisper-large-v3` on HuggingFace and cached in `~/Library/Application Support/io.github.marco-scheffler.WhisperLocal/Models/`. After that the only network request is the manual update check.
 - **Local LLM model:** none. FoundationModels is a system framework — its weights ship with macOS and are shared across apps.
 - **Text insertion** uses the Accessibility API. The app checks the original process, window and field before writing. It discards text when focus differs or the field rejects the write. Dictation does not touch the clipboard. The Copy button in Logs only copies diagnostics, which exclude transcript content.
 
@@ -133,7 +135,7 @@ Click the menu bar icon → **Settings…**
               ┌────────────┐                     │
               │ recording  │                     │
               └────┬───────┘                     │
-       hotkey up   │  (or silence ≥ 2s)          │
+       hotkey up   │  (or pause timer)           │
                    ▼                             │
             ┌──────────────┐                     │
             │ transcribing │                     │

@@ -47,8 +47,11 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full guide.
 ## How to use
 
 1. Focus a text field and tap **Control twice**. Disable macOS Dictation first if it uses the same shortcut.
-2. Speak
-3. Tap Control twice again or pause for two seconds to finish.
+2. Start speaking within 20 seconds. The floating panel shows recent words as a draft. You can turn it off in **Recording**.
+3. Tap Control twice again to finish immediately or pause for six seconds. The panel counts down the last three seconds. Speaking again resets the pause timer.
+4. Choose **After recording → Output** to keep the cleaned transcript (default) or get a short summary. The on-device language model runs once after you finish. If unavailable, WhisperLocal inserts the raw transcript.
+
+In **Recording**, adjust the initial wait and the pause separately. For manual stop, set the initial wait to **Until recording limit** and the pause to **Only stop manually**. All recordings end at 60 seconds, including the initial wait.
 
 Keep the same field focused. Secure fields and apps without writable Accessibility text selections are unsupported. Choose a regular key combination in Settings to use push-to-talk.
 

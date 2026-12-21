@@ -109,6 +109,10 @@ final class AudioRecorder: NSObject, @unchecked Sendable, Recording {
         Log.info("AudioRecorder:capturing from \(device.localizedName)")
     }
 
+    func recentSamples(limit: Int) -> [Float] {
+        captureQueue.sync { Array(samples.suffix(limit)) }
+    }
+
     /// Stops recording and returns a copy of all captured samples.
     func stop() -> [Float] {
         session?.stopRunning()
@@ -117,7 +121,8 @@ final class AudioRecorder: NSObject, @unchecked Sendable, Recording {
 
         // Runs after any buffer still queued, so the end of the take is included.
         let (captured, peak, buffers, dropped) = captureQueue.sync {
-            (samples, peakLevel, bufferCount, droppedBufferCount)
+            defer { samples = [] }
+            return (samples, peakLevel, bufferCount, droppedBufferCount)
         }
         Log.info("AudioRecorder:stop — buffers=\(buffers) samples=\(captured.count) peakLevel=\(String(format: "%.4f", peak)) dropped=\(dropped)")
 

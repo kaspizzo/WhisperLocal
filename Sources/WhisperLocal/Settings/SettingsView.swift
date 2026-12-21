@@ -1,11 +1,16 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @AppStorage(Preferences.leadKey) private var lead = Preferences.defaultLead
+    @AppStorage(Preferences.pauseKey) private var pause = Preferences.defaultPause
+    @AppStorage(Preferences.previewKey) private var livePreview = true
+    @AppStorage(Preferences.summaryKey) private var summarize = false
     @State private var hotkey: HotKeyBinding = Preferences.hotkey
     @State private var llmEnabled: Bool = Preferences.llmEnabled
     @State private var language: String = Preferences.language ?? ""
     @State private var recordingMode: RecordingMode = Preferences.recordingMode
     @State private var launchAtLogin: Bool = LoginItem.isEnabled
+    @State private var loginStatus = LoginItem.statusDescription
     @ObservedObject var modelStatus: ModelStatus = AppDelegate.modelStatus
 
     var onHotkeyChange: (HotKeyBinding) -> Void
@@ -65,12 +70,33 @@ struct SettingsView: View {
                     .pickerStyle(.menu)
                 }
             }
-            Section("Post-processing") {
-                Toggle("Clean transcript with local LLM", isOn: $llmEnabled)
+            Section("Recording") {
+                Toggle("Show live text preview", isOn: $livePreview)
+                if hotkey.isDoubleControl || recordingMode == .toggle {
+                    Picker("Wait for first words", selection: $lead) {
+                        ForEach([10, 20, 30], id: \.self) { Text("\($0) seconds").tag($0) }
+                        Text("Until recording limit").tag(0)
+                    }
+                    Picker("Stop after a pause", selection: $pause) {
+                        ForEach([2, 4, 6, 10, 15], id: \.self) { Text("\($0) seconds").tag($0) }
+                        Text("Only stop manually").tag(0)
+                    }
+                }
+                Text("Recordings end after 60 seconds at the latest.").font(.caption)
+            }
+            Section("After recording") {
+                Toggle("Use on-device Apple Intelligence", isOn: $llmEnabled)
+                if llmEnabled {
+                    Picker("Output", selection: $summarize) {
+                        Text("Clean up full text").tag(false)
+                        Text("Summarize").tag(true)
+                    }
+                    Text("If processing is unavailable, the original transcript is inserted.").font(.caption)
+                }
             }
             Section("Startup") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
-                Text(LoginItem.statusDescription)
+                Text(loginStatus)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -101,6 +127,7 @@ struct SettingsView: View {
         }
         .onChange(of: launchAtLogin) { _, new in
             LoginItem.setEnabled(new)
+            loginStatus = LoginItem.statusDescription
         }
     }
 

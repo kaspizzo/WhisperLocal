@@ -11,6 +11,9 @@ protocol Recording: AnyObject, Sendable {
     /// permission was denied.
     func start() throws
 
+    /// Read a bounded copy without interrupting capture.
+    func recentSamples(limit: Int) -> [Float]
+
     /// Stop capturing and return all collected samples in 16 kHz mono float32.
     func stop() -> [Float]
 }

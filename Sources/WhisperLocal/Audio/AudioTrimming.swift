@@ -1,21 +1,29 @@
 import Foundation
 
-/// Trailing-silence trimming for captured audio.
-///
-/// Whisper models hallucinate "outro" phrases ("Vielen Dank", "Thanks for
-/// watching", subtitle credits) when fed trailing silence — they were trained
-/// partly on video subtitles. Our toggle-mode auto-stop deliberately captures
-/// ~2 s of silence at the end, which reliably triggers this. Trimming the
-/// trailing silence before transcription removes the trigger at the source
-/// without touching real speech (we only cut from the end, never the start or
-/// middle).
+/// Remove long pauses at the edges without cutting pauses between words.
 enum AudioTrimming {
+    static let threshold: Float = 0.007
+
+    /// Keep a short lead-in for soft consonants and for language detection.
+    static func trimLeadingSilence(_ samples: [Float], sampleRate: Int = 16_000) -> [Float] {
+        let size = max(1, sampleRate / 100)
+        for start in stride(from: 0, to: samples.count, by: size) {
+            let frame = samples[start..<min(start + size, samples.count)]
+            let energy = frame.reduce(Float.zero) { $0 + $1 * $1 }
+            if energy >= threshold * threshold * Float(frame.count) {
+                let cut = max(0, start - sampleRate / 2)
+                return cut == 0 ? samples : Array(samples.dropFirst(cut))
+            }
+        }
+        return samples
+    }
+
     /// Whether any part of `samples` reaches `threshold`. A take without any is
     /// silence, and Whisper would invent text for it.
     static func containsSignal(
         _ samples: [Float],
         sampleRate: Int = 16_000,
-        threshold: Float = 0.01
+        threshold: Float = AudioTrimming.threshold
     ) -> Bool {
         lastLoudEnd(in: samples, sampleRate: sampleRate, threshold: threshold) != nil
     }
@@ -32,7 +40,7 @@ enum AudioTrimming {
     static func trimTrailingSilence(
         _ samples: [Float],
         sampleRate: Int = 16_000,
-        threshold: Float = 0.01,
+        threshold: Float = AudioTrimming.threshold,
         keepTailSeconds: Double = 0.3
     ) -> [Float] {
         guard let lastLoudEnd = lastLoudEnd(in: samples, sampleRate: sampleRate, threshold: threshold) else {

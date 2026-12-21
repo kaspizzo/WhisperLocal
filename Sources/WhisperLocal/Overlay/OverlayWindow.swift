@@ -18,19 +18,34 @@ final class OverlayWindow {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
+        panel.isFloatingPanel = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.contentView = NSHostingView(rootView: OverlayView(state: state))
         positionBottomCenter()
     }
 
     func show() {
+        if state.phase == .recording {
+            panel.setContentSize(NSSize(width: 510, height: 132))
+        } else {
+            panel.setContentSize(NSSize(width: 350, height: 54))
+        }
         positionBottomCenter()
         panel.orderFrontRegardless()
+    }
+
+    func clearPreview() {
+        state.preview = ""
+        state.countdown = nil
+        state.heardSpeech = false
+        panel.setContentSize(NSSize(width: 350, height: 54))
+        positionBottomCenter()
     }
 
     func hide() {
         panel.orderOut(nil)
         state.phase = .hidden
+        clearPreview()
     }
 
     private func positionBottomCenter() {

@@ -7,6 +7,7 @@ enum OverlayPhase: Equatable {
     case recording
     case transcribing
     case postProcessing
+    case summarizing
     case injecting
     case error(String)
 }
@@ -14,5 +15,8 @@ enum OverlayPhase: Equatable {
 @MainActor
 final class OverlayState: ObservableObject {
     @Published var phase: OverlayPhase = .hidden
+    @Published var preview = ""
+    @Published var heardSpeech = false
+    @Published var countdown: Int?
     @Published var level: Float = 0
 }

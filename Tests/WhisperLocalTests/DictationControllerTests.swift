@@ -19,6 +19,9 @@ final class MockRecorder: Recording, @unchecked Sendable {
         if let err = startError { throw err }
     }
 
+    func sendLevel(_ level: Float) { levelSubject.send(level) }
+    func recentSamples(limit: Int) -> [Float] { Array(stubbedSamples.suffix(limit)) }
+
     func stop() -> [Float] {
         stubbedSamples
     }
@@ -32,6 +35,7 @@ final class MockTranscriber: Transcribing, @unchecked Sendable {
     private(set) var transcribeCallCount = 0
 
     func ensureLoaded() async throws {}
+    func preview(samples: [Float], language: String?) async throws -> String { "Draft" }
 
     func transcribe(samples: [Float], language: String?) async throws -> String {
         transcribeCallCount += 1
