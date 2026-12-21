@@ -33,7 +33,7 @@ final class LivePreviewTests: XCTestCase {
         let engine = PreviewSpy()
         let overlay = OverlayWindow()
         var writes: [String] = []
-        let injector = TextInjector(capture: { .stub() }, write: { _, text in writes.append(text); return true })
+        let injector = TextInjector(capture: { .stub() }, write: { _, text in writes.append(text); return .success })
         let controller = DictationController(recorder: rec, transcriber: engine, postProcessor: nil,
                                              injector: injector, overlay: overlay)
         controller.defaults = UserDefaults(suiteName: UUID().uuidString)!

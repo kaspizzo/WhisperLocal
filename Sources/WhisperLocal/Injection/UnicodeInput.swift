@@ -1,8 +1,7 @@
 import AppKit
 
-/// Messages exposes a Catalyst composer without a writable AXSelectedText.
-/// Only its message body may receive process-directed Unicode text.
-enum MessagesInput {
+/// Process-directed text input for editors without writable AXSelectedText.
+enum UnicodeInput {
     static func isComposer(bundleID: String?, path: String?, role: String?, identifier: String?) -> Bool {
         bundleID == "com.apple.MobileSMS" && path == "/System/Applications/Messages.app"
             && (role == kAXTextFieldRole || role == kAXTextAreaRole) && identifier == "messageBodyField"
@@ -32,16 +31,27 @@ enum MessagesInput {
 
     @MainActor
     static func insert(_ text: String, into target: InsertionTarget,
-                       capture: () -> InsertionTarget?,
-                       send: (pid_t, String) -> Bool = sendText) -> Bool {
-        guard target.chat != nil, let parts = chunks(text) else { return false }
-        for part in parts {
-            guard capture() == target, send(target.pid, part) else { return false }
+                       capture: @MainActor () -> InsertionTarget?,
+                       send: @MainActor (pid_t, String) -> Bool = sendText) async -> Bool {
+        guard target.route != .selectionOnly, let parts = chunks(text) else { return false }
+        for (index, part) in parts.enumerated() {
+            if index > 0 {
+                do { try await Task.sleep(for: .milliseconds(10)) } catch { return false }
+            }
+            guard !Task.isCancelled, capture() == target else { return false }
+            if target.chat != nil {
+                guard send(target.pid, part) else { return false }
+            } else {
+                // Some editors only consume the first character in a key event.
+                for character in part {
+                    guard send(target.pid, String(character)) else { return false }
+                }
+            }
         }
         return true
     }
 
-    private static func sendText(pid: pid_t, part: String) -> Bool {
+    static func sendText(pid: pid_t, part: String) -> Bool {
         guard CGPreflightPostEventAccess(),
               CGEventSource.flagsState(.combinedSessionState)
                 .intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty,

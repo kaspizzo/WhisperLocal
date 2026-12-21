@@ -77,7 +77,7 @@ final class DictationController: ObservableObject {
         guard state == .idle else { return }
         do {
             overlay.dismissResult()
-            target = injector.capture()
+            target = injector.startTarget()
             try recorder.start()
             state = .recording
             overlay.state.phase = .recording
@@ -225,7 +225,7 @@ final class DictationController: ObservableObject {
         state = .injecting
         overlay.state.phase = .injecting
         Log.info("DictationController:injecting \(text.count) chars")
-        guard injector.inject(text, into: target) else {
+        guard await injector.inject(text, into: target) else {
             target = nil
             state = .idle
             overlay.offerCopy(text)

@@ -74,7 +74,7 @@ final class DictationControllerTests: XCTestCase {
         var written: String?
         let injector = TextInjector(capture: { .stub() }, write: { _, text in
             written = text
-            return true
+            return .success
         })
         LogStore.shared.clear()
 

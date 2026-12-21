@@ -91,8 +91,10 @@ Click the menu bar icon → **Settings…**
 - The app does not collect analytics or send crash reports.
 - **First-launch download:** the Whisper model (~600 MB) and its tokenizer are fetched from `argmaxinc/whisperkit-coreml` and `openai/whisper-large-v3` on HuggingFace and cached in `~/Library/Application Support/io.github.kaspizzo.WhisperLocal/Models/`. The application has no update client. Pull updates from this fork and rebuild locally.
 - **Local language model** uses Apple’s Foundation Models framework when available. Both cleanup and summary fall back to the transcript if the German pronoun check detects a different form of address. This is a heuristic.
-- **Text insertion** uses the Accessibility API. The app checks the original process, window and field before writing. It offers a manual copy if the target is missing, changes or rejects the write. The result stays in memory for up to 60 seconds, until dismissal or the next take. The clipboard changes only on an explicit copy.
-- **Apple Messages** exposes a message composer without a writable selection. The app directs Unicode events to the system Messages process and checks the message body, window and conversation context before each chunk. It flattens line breaks and sends no Return key. Delivery is asynchronous and cannot be guaranteed. A focus change during insertion can leave a partial draft.
+- **Text insertion** uses the Accessibility API. The app checks the original process, window and field before writing. It offers a manual copy if the target is missing, changes or signals a failure. The result stays in memory for up to 60 seconds, until dismissal or the next take. The clipboard changes only on an explicit copy.
+- **Direct insertion** writes AXSelectedText in supported fields. For a known text editor, a definite rejection can trigger typing. Timeouts and ambiguous errors never trigger a second write.
+- **Keyboard insertion** sends Unicode events to the captured process, rechecking focus before each batch. Line breaks become spaces. No Return key is sent. macOS does not acknowledge delivery, so an app can ignore input and a focus change can leave a partial draft.
+- **Editor detection** uses Accessibility metadata. Word can report the same document as a disabled page or its enclosing scroll area. Codex and Electron apps can require an accessibility request at dictation start. Apple Messages additionally checks the composer identifier and conversation context. Protected fields and secure keyboard input disable automatic insertion.
 
 ## Architecture
 
@@ -118,7 +120,7 @@ Click the menu bar icon → **Settings…**
 | Hotkey | `HotKeyManager` | `soffes/HotKey` for key combos; global `NSEvent.flagsChanged` monitor for modifier-only push-to-talk. |
 | STT | `WhisperEngine` | Actor wrapping `WhisperKit`. Downloads `large-v3-v20240930_626MB` on first use via `WhisperKit.download(progressCallback:)`. |
 | Cleanup | `LLMPostProcessor` | `FoundationModels.LanguageModelSession`. 3 s cleanup or 6 s summary timeout. Falls back to the original transcript. |
-| Injection | `TextInjector` | Check the original focus and write AXSelectedText or use the Messages composer route. |
+| Injection | `TextInjector` | Validate the original editor and write AXSelectedText or send process-directed Unicode text. |
 | State machine | `DictationController` | `@MainActor` with `Published var state`. Drives overlay phase, owns the silence monitor. |
 | UI | `OverlayWindow`, `OverlayView`, `OverlayState` | Borderless `NSPanel` at `.floating` level + non-activating, hosts SwiftUI view that observes the controller. |
 | | `MenuBarController` | `NSStatusItem` with SF Symbol that swaps based on dictation state. |
@@ -159,7 +161,7 @@ WhisperLocal/
 │   ├── Audio/                        # AudioRecorder, AudioDeviceManager, Recording protocol
 │   ├── Hotkey/                       # HotKeyManager, HotKeyBinding
 │   ├── Inference/                    # WhisperEngine, LLMPostProcessor, ModelStore, Transcribing, ModelStatus
-│   ├── Injection/                    # TextInjector
+│   ├── Injection/                    # TextInjector, UnicodeInput
 │   ├── MenuBar/                      # MenuBarController
 │   ├── Overlay/                      # OverlayWindow, OverlayView, OverlayState
 │   ├── Permissions/                  # PermissionsManager

@@ -6,7 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let modelStatus = ModelStatus()
 
     private let recorder = AudioRecorder()
-    private let injector = TextInjector()
+    private let injector = TextInjector(initialCapture: InsertionTarget.capture)
     private let overlay = OverlayWindow()
     private var controller: DictationController?
     private var hotKeys: HotKeyManager?
