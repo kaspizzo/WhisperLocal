@@ -24,7 +24,7 @@ final class DictationController: ObservableObject {
     var llmEnabled: Bool = true
 
     var recordingMode: RecordingMode = .toggle
-    var maxRecordingSeconds: TimeInterval = 60
+    var maxRecordingSeconds = TimeInterval(RecordingActivity.limitSeconds)
     var defaults = UserDefaults.standard
     private var recordingMonitor: Task<Void, Never>?
     private var previewTask: Task<Void, Never>?

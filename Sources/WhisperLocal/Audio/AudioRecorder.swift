@@ -36,8 +36,8 @@ final class AudioRecorder: NSObject, @unchecked Sendable, Recording {
     var inputDeviceUID: String?
 
     private static let sampleRate = 16_000
-    /// Cap at 60 seconds of audio to bound memory usage.
-    private static let maxSamples = sampleRate * 60
+    // Keep the capture buffer in sync with the controller's stop timer.
+    static let maxSamples = sampleRate * RecordingActivity.limitSeconds
 
     private let captureQueue = DispatchQueue(label: "io.github.kaspizzo.WhisperLocal.capture")
     private var session: AVCaptureSession?

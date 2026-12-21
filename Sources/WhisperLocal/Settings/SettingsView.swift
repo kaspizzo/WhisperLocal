@@ -82,7 +82,7 @@ struct SettingsView: View {
                         Text("Only stop manually").tag(0)
                     }
                 }
-                Text("Recordings end after 60 seconds at the latest.").font(.caption)
+                Text("Recordings end after \(RecordingActivity.limitMinutes) minutes at the latest.").font(.caption)
             }
             Section("After recording") {
                 Toggle("Use on-device Apple Intelligence", isOn: $llmEnabled)

@@ -49,7 +49,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full guide.
 3. Tap Control twice again to finish immediately or pause for six seconds. The panel counts down the last three seconds. Speaking again resets the pause timer.
 4. Choose **After recording → Output** to keep the cleaned transcript (default) or get a short summary. The on-device language model runs once after you finish. If unavailable, or if the rewrite changes the detected German form of address, WhisperLocal keeps the original transcript.
 
-In **Recording**, adjust the initial wait and the pause separately. For manual stop, set the initial wait to **Until recording limit** and the pause to **Only stop manually**. All recordings end at 60 seconds, including the initial wait.
+In **Recording**, adjust the initial wait and the pause separately. For manual stop, set the initial wait to **Until recording limit** and the pause to **Only stop manually**. All recordings end after five minutes, including the initial wait.
 
 Keep the same field focused. Apple Messages receives Unicode text only in the message body. Line breaks become spaces. WhisperLocal never presses Return. For other apps, the field must allow writing to the selected text via Accessibility. Secure fields are excluded.
 

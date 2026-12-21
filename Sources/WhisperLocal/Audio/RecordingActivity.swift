@@ -2,6 +2,9 @@ import Foundation
 
 /// Times are monotonic seconds from the beginning of a take.
 struct RecordingActivity {
+    static let limitMinutes = 5
+    static let limitSeconds = limitMinutes * 60
+
     private var candidate: TimeInterval?
     private(set) var hasSpeech = false
     private(set) var lastSound: TimeInterval?

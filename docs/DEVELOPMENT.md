@@ -62,7 +62,7 @@ The first transcription takes ~2–5 minutes because the Whisper model (~600 MB)
 
 ## Usage modes
 
-Toggle mode waits up to 20 seconds for the first words. After sustained sound it waits for a six-second pause. A second double tap stops the recording immediately. All modes stop after 60 seconds including lead-in. The Recording settings allow longer pauses or manual stop.
+Toggle mode waits up to 20 seconds for the first words. After sustained sound it waits for a six-second pause. A second double tap stops the recording immediately. All modes stop after five minutes including lead-in. The Recording settings allow longer pauses or manual stop.
 
 Live preview runs one WhisperKit pass at a time on up to ten seconds of recent audio. A new pass starts at most once per second when new activity arrives. The panel only shows the last few lines. Stopping capture cancels the draft and waits for it to finish before decoding the full take. Only the final transcript reaches Apple Intelligence and the original field. Preview text stays out of logs and clears on stop.
 

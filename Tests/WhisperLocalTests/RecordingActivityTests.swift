@@ -22,13 +22,17 @@ final class RecordingActivityTests: XCTestCase {
         XCTAssertEqual(activity.remaining(at: 31, lead: 20, pause: 6, limit: 60), 0)
     }
 
-    func testManualStopStillHasHardLimit() {
+    func testFiveMinuteLimitMatchesAudioCapacity() {
+        let limit = TimeInterval(RecordingActivity.limitSeconds)
+        XCTAssertEqual(AudioRecorder.maxSamples, 4_800_000)
         var activity = RecordingActivity()
-        XCTAssertEqual(activity.remaining(at: 45, lead: 0, pause: 0, limit: 60), 15)
-        activity.observe(level: 0.02, at: 45)
-        activity.observe(level: 0.04, at: 45.1)
-        XCTAssertEqual(activity.remaining(at: 55, lead: 0, pause: 0, limit: 60), 5)
-        XCTAssertEqual(activity.remaining(at: 60, lead: 0, pause: 0, limit: 60), 0)
+        XCTAssertEqual(activity.remaining(at: 60, lead: 0, pause: 0, limit: limit), 240)
+        activity.observe(level: 0.02, at: 298)
+        activity.observe(level: 0.04, at: 298.1)
+        for pause in [0, 6] {
+            XCTAssertEqual(activity.remaining(at: 299, lead: 0, pause: pause, limit: limit), 1)
+            XCTAssertEqual(activity.remaining(at: 300, lead: 0, pause: pause, limit: limit), 0)
+        }
     }
 
     func testTrimKeepsQuietWordsAndInternalPause() {

@@ -302,6 +302,7 @@ final class DictationControllerTests: XCTestCase {
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
+        XCTAssertEqual(controller.maxRecordingSeconds, 300)
         controller.maxRecordingSeconds = 0.3
 
         await controller.handleHotKey(pressed: true)
