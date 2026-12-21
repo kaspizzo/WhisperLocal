@@ -62,13 +62,23 @@ final class DictationControllerTests: XCTestCase {
     func testHappyPath() async throws {
         let recorder = MockRecorder()
         let transcriber = MockTranscriber()
-        transcriber.output = "hallo welt"
+        recorder.stubbedSamples = Array(repeating: 0.1, count: 16_000)
+        transcriber.output = "private raw phrase"
+        struct Cleanup: TextCleaning {
+            func clean(text: String) async throws -> String { "private cleaned phrase" }
+        }
+        var written: String?
+        let injector = TextInjector(capture: { .stub() }, write: { _, text in
+            written = text
+            return true
+        })
+        LogStore.shared.clear()
 
         let controller = DictationController(
             recorder: recorder,
             transcriber: transcriber,
-            postProcessor: nil,
-            injector: TextInjector(),
+            postProcessor: Cleanup(),
+            injector: injector,
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -83,6 +93,9 @@ final class DictationControllerTests: XCTestCase {
         // Wait for the async sleep inside stopAndProcess + reset
         try await waitForIdle(controller)
         XCTAssertEqual(controller.state, .idle)
+        XCTAssertEqual(written, "private cleaned phrase")
+        XCTAssertFalse(LogStore.shared.asText.contains("private raw phrase"))
+        XCTAssertFalse(LogStore.shared.asText.contains("private cleaned phrase"))
     }
 
     // MARK: Empty transcription → returns to idle without injecting
@@ -91,13 +104,14 @@ final class DictationControllerTests: XCTestCase {
     func testEmptyTranscriptionResetsToIdle() async throws {
         let recorder = MockRecorder()
         let transcriber = MockTranscriber()
+        recorder.stubbedSamples = Array(repeating: 0.1, count: 16_000)
         transcriber.output = ""   // empty → skip injection
 
         let controller = DictationController(
             recorder: recorder,
             transcriber: transcriber,
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -122,7 +136,7 @@ final class DictationControllerTests: XCTestCase {
             recorder: recorder,
             transcriber: transcriber,
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -157,7 +171,7 @@ final class DictationControllerTests: XCTestCase {
             recorder: recorder,
             transcriber: MockTranscriber(),
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: overlay
         )
         controller.recordingMode = .pushToTalk
@@ -182,13 +196,14 @@ final class DictationControllerTests: XCTestCase {
         let recorder = MockRecorder()
         recorder.stubbedSamples = [Float](repeating: 0.1, count: 16_000)
         let transcriber = MockTranscriber()
+        recorder.stubbedSamples = Array(repeating: 0.1, count: 16_000)
         transcriber.output = ""   // empty → skip injection
 
         let controller = DictationController(
             recorder: recorder,
             transcriber: transcriber,
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -213,7 +228,7 @@ final class DictationControllerTests: XCTestCase {
             recorder: recorder,
             transcriber: MockTranscriber(),
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -236,7 +251,7 @@ final class DictationControllerTests: XCTestCase {
             recorder: recorder,
             transcriber: transcriber,
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -258,7 +273,7 @@ final class DictationControllerTests: XCTestCase {
             recorder: recorder,
             transcriber: MockTranscriber(),
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -279,7 +294,7 @@ final class DictationControllerTests: XCTestCase {
             recorder: MockRecorder(),
             transcriber: MockTranscriber(),
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .pushToTalk
@@ -302,7 +317,7 @@ final class DictationControllerTests: XCTestCase {
             recorder: recorder,
             transcriber: MockTranscriber(),
             postProcessor: nil,
-            injector: TextInjector(),
+            injector: .stub(),
             overlay: OverlayWindow()
         )
         controller.recordingMode = .toggle

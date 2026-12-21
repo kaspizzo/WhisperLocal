@@ -22,12 +22,12 @@ This is the deep-dive doc for anyone building, modifying, or releasing WhisperLo
 - macOS 15 (Sequoia) or later — macOS 26 (Tahoe) recommended for the LLM cleanup
 - Apple Silicon (M1+). Tested on M5 Max.
 - ~600 MB free disk for the Whisper model (auto-downloaded on first launch)
-- Apple Intelligence enabled (System Settings → Apple Intelligence & Siri) for the optional LLM cleanup. The app degrades gracefully if it's unavailable — raw Whisper transcripts get pasted directly.
+- Apple Intelligence enabled (System Settings → Apple Intelligence & Siri) for the optional LLM cleanup. The app degrades gracefully if it's unavailable — WhisperLocal inserts the raw transcript.
 
 ## Build from source
 
 ```bash
-git clone https://github.com/marco-scheffler/WhisperLocal.git
+git clone https://github.com/kaspizzo/WhisperLocal.git
 cd WhisperLocal
 
 # One-time: stable self-signed code-signing cert so macOS TCC permissions
@@ -46,7 +46,7 @@ Alternatively, just run `swift run` to start the app from the project directory 
 
 Each Swift build produces a binary with a new content hash. macOS TCC (the system that grants Microphone / Accessibility / Input Monitoring permissions) binds entries to a (code requirement, bundle id) pair. With ad-hoc signing (`codesign --sign -`), the code requirement *is* the binary hash — so every rebuild invalidates your TCC grants and you have to re-tick the boxes in System Settings.
 
-A self-signed code-signing certificate gives you a stable code requirement string. Sign the binary with the same cert every time and TCC keeps your permissions across rebuilds. `create-dev-cert.sh` generates the cert via `/usr/bin/openssl` (LibreSSL, since Homebrew's openssl 3.x produces PKCS12 files macOS `security import` can't read) and imports it into your login keychain.
+A self-signed code-signing certificate gives you a stable code requirement string. Sign the binary with the same cert every time and TCC keeps your permissions across rebuilds. `create-dev-cert.sh` generates the cert via `/usr/bin/openssl` (LibreSSL, since Homebrew's openssl 3.x produces PKCS12 files macOS `security import` can't read) and imports it into your login keychain. Only codesign is explicitly trusted at import. macOS can prompt for approval. The script leaves existing key permissions alone.
 
 ## First-launch permissions
 
@@ -55,7 +55,7 @@ When you first open WhisperLocal you'll be asked for three permissions. Grant al
 | Permission | Where | Why |
 |---|---|---|
 | **Microphone** | System prompt | Capture your audio |
-| **Accessibility** | System Settings → Privacy & Security → Accessibility | Post a synthetic ⌘V to the focused window |
+| **Accessibility** | System Settings → Privacy & Security → Accessibility | Insert text into the original field with AXSelectedText |
 | **Input Monitoring** | System Settings → Privacy & Security → Input Monitoring | Listen for the global hotkey |
 
 The first transcription takes ~2–5 minutes because the Whisper model (~600 MB) downloads from HuggingFace into `~/Library/Application Support/io.github.marco-scheffler.WhisperLocal/Models/`. The progress is visible in the floating overlay and under Settings → Whisper model. Every subsequent transcription is sub-second.
@@ -66,7 +66,7 @@ The default mode is **Toggle**. The first hotkey tap starts recording; recording
 
 The alternative is classic **Push-to-talk**: hold the hotkey while speaking, release to finish. Switch in Settings → Hotkey → Mode.
 
-The default hotkey is **⌥⌘** (Option + Command) held as a modifier-only push-to-talk trigger. Configurable in Settings — both modifier-only combos and standard key combos (e.g. `⌘⇧Space`, `F13`) are supported.
+Tap Control twice within 550 ms to start or stop. Switching to a regular key combo enables push-to-talk.
 
 ## All settings
 
@@ -78,7 +78,7 @@ Click the menu bar icon → **Settings…**
 | **Microphone** | Pick an input device (Built-in, USB, Bluetooth) or follow the system default. Refresh button to rescan. |
 | **Language** | Auto-detect / German / English. Auto can mispick on very short utterances — set explicitly if you only speak one. |
 | **Hotkey** | Capture a new combo. Mode: Push-to-talk or Toggle. |
-| **Post-processing** | Toggle the FoundationModels LLM cleanup (default on). When off, the raw Whisper transcript is pasted. |
+| **Post-processing** | Toggle the FoundationModels LLM cleanup (default on). When off, the app inserts the raw Whisper transcript. |
 | **Startup** | Launch at login via `SMAppService`. Live status indicator. |
 | **Permissions** | Status of Mic / Accessibility / Input Monitoring with one-click "Open Settings" buttons. Polls every second so the state updates as you grant. |
 | **Logs** | In-app log viewer — last 500 entries. Color-coded by level. Copy + Clear buttons. |
@@ -86,11 +86,11 @@ Click the menu bar icon → **Settings…**
 ## Privacy
 
 - **Nothing leaves your Mac at runtime.** Whisper runs locally via CoreML. The optional LLM cleanup uses Apple's on-device FoundationModels which run in a sandboxed XPC process. Audio is never transmitted.
-- **No analytics, no crash reporting, no third-party SDKs.** The only network activity at runtime is zero.
+- The app does not collect analytics or send crash reports.
 - **Update check:** only when you pick **Check for Updates…** in the menu bar menu, the app asks GitHub's public API for the latest release (`api.github.com/repos/marco-scheffler/WhisperLocal/releases/latest`). It never checks on its own, and nothing about you or your Mac is sent beyond what any HTTPS request carries.
 - **First-launch download:** the Whisper model (~600 MB) is fetched from `argmaxinc/whisperkit-coreml` on HuggingFace and cached in `~/Library/Application Support/io.github.marco-scheffler.WhisperLocal/Models/`. After that the only network request is the manual update check.
 - **Local LLM model:** none. FoundationModels is a system framework — its weights ship with macOS and are shared across apps.
-- **Pasteboard:** when injecting text we briefly write to the system clipboard, post ⌘V, then restore the previous clipboard contents after 600 ms. We do not read your existing clipboard.
+- **Text insertion** uses the Accessibility API. The app checks the original process, window and field before writing. It discards text when focus differs or the field rejects the write. Dictation does not touch the clipboard. The Copy button in Logs only copies diagnostics, which exclude transcript content.
 
 ## Architecture
 
@@ -116,7 +116,7 @@ Click the menu bar icon → **Settings…**
 | Hotkey | `HotKeyManager` | `soffes/HotKey` for key combos; global `NSEvent.flagsChanged` monitor for modifier-only push-to-talk. |
 | STT | `WhisperEngine` | Actor wrapping `WhisperKit`. Downloads `large-v3-v20240930_626MB` on first use via `WhisperKit.download(progressCallback:)`. |
 | Cleanup | `LLMPostProcessor` | `FoundationModels.LanguageModelSession`. 3 s timeout via `TaskGroup` race — falls back to raw transcript. |
-| Injection | `TextInjector` | `NSPasteboard` snapshot → write transcript → `CGEvent(virtualKey: kVK_ANSI_V)` with `.maskCommand` → restore snapshot after 600 ms. |
+| Injection | `TextInjector` | Check the original focus and write AXSelectedText directly to the captured element. |
 | State machine | `DictationController` | `@MainActor` with `Published var state`. Drives overlay phase, owns the silence monitor. |
 | UI | `OverlayWindow`, `OverlayView`, `OverlayState` | Borderless `NSPanel` at `.floating` level + non-activating, hosts SwiftUI view that observes the controller. |
 | | `MenuBarController` | `NSStatusItem` with SF Symbol that swaps based on dictation state. |
@@ -144,7 +144,7 @@ Click the menu bar icon → **Settings…**
                  └── no ──────────────────► injecting
 ```
 
-Failure transitions: any error → `idle` with the overlay briefly showing `.error(message)`.
+Failures briefly show an error while the controller is in the failed state, then return to idle.
 
 ## Project layout
 

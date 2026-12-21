@@ -8,7 +8,7 @@ import Combine
 @MainActor
 final class DictationController: ObservableObject {
     enum State: Equatable {
-        case idle, recording, transcribing, postProcessing, injecting
+        case idle, recording, transcribing, postProcessing, injecting, failed
     }
 
     @Published private(set) var state: State = .idle
@@ -18,6 +18,7 @@ final class DictationController: ObservableObject {
     private let postProcessor: (any TextCleaning)?
     private let injector: TextInjector
     private let overlay: OverlayWindow
+    private var target: InsertionTarget?
 
     /// Set to `false` to skip LLM post-processing even when a `postProcessor` is available.
     var llmEnabled: Bool = true
@@ -84,6 +85,11 @@ final class DictationController: ObservableObject {
     private func startRecording() async {
         guard state == .idle else { return }
         do {
+            guard let focused = injector.capture() else {
+                await fail(message: "Select an editable field")
+                return
+            }
+            target = focused
             try recorder.start()
             state = .recording
             overlay.state.phase = .recording
@@ -158,6 +164,7 @@ final class DictationController: ObservableObject {
     private func stopAndProcess() async {
         guard state == .recording else { return }
         stopRecordingMonitor()
+        state = .transcribing
         let capturedSamples = recorder.stop()
 
         // Trim trailing silence (captured by the auto-stop) before transcription
@@ -181,22 +188,19 @@ final class DictationController: ObservableObject {
             return
         }
 
-        state = .transcribing
         overlay.state.phase = .transcribing
 
         let transcript: String
         do {
             transcript = try await transcriber.transcribe(samples: samples, language: Preferences.language)
         } catch {
-            Log.info("DictationController:transcribe error: \(error)")
-            await fail(message: "Transcribe failed: \(error.localizedDescription)")
+            await fail(message: "Transcription failed")
             return
         }
 
         // Strip known Whisper hallucinations (subtitle credits, trailing "Vielen
         // Dank") as a safety net in case any slipped past the silence trim.
         let raw = HallucinationFilter.strip(transcript)
-        Log.sensitive("DictationController:transcript=\"\(transcript)\" filtered=\"\(raw)\"")
 
         if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             await fail(message: "No speech detected")
@@ -207,9 +211,7 @@ final class DictationController: ObservableObject {
         if llmEnabled, let post = postProcessor {
             state = .postProcessing
             overlay.state.phase = .postProcessing
-            let cleaned = (try? await post.clean(text: raw)) ?? raw
-            Log.sensitive("DictationController:cleaned=\"\(cleaned)\"")
-            text = cleaned
+            text = (try? await post.clean(text: raw)) ?? raw
         }
 
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -220,7 +222,10 @@ final class DictationController: ObservableObject {
         state = .injecting
         overlay.state.phase = .injecting
         Log.info("DictationController:injecting \(text.count) chars")
-        injector.inject(text)
+        guard injector.inject(text, into: target) else {
+            await fail(message: "Could not insert safely")
+            return
+        }
 
         try? await Task.sleep(nanoseconds: 700_000_000)
         await reset()
@@ -228,7 +233,8 @@ final class DictationController: ObservableObject {
 
     private func fail(message: String) async {
         stopRecordingMonitor()
-        Log.info("DictationController:fail — \(message)")
+        state = .failed
+        Log.warn("DictationController:take failed")
         overlay.state.phase = .error(message)
         // When recording never started the overlay was never shown, so setting
         // the phase alone would leave the failure invisible.
@@ -238,6 +244,7 @@ final class DictationController: ObservableObject {
     }
 
     private func reset() async {
+        target = nil
         state = .idle
         overlay.hide()
     }

@@ -7,6 +7,7 @@
 # Idempotent: if the identity already exists, exits successfully.
 
 set -euo pipefail
+umask 077
 
 NAME="WhisperLocal Dev"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
@@ -17,7 +18,7 @@ if security find-identity -v -p codesigning | grep -q "$NAME"; then
 fi
 
 TMP="$(mktemp -d)"
-trap "rm -rf $TMP" EXIT
+trap 'rm -rf -- "$TMP"' EXIT
 
 cat > "$TMP/openssl.cnf" <<EOF
 [req]
@@ -48,18 +49,16 @@ echo "Generating self-signed code-signing certificate (using $OPENSSL)..."
     -keyout "$TMP/key.pem" -out "$TMP/cert.pem" \
     -config "$TMP/openssl.cnf" 2>&1 | tail -2
 
-P12PASS="wl-dev-cert"
+P12PASS="$("$OPENSSL" rand -hex 32)"
 "$OPENSSL" pkcs12 -export \
     -inkey "$TMP/key.pem" -in "$TMP/cert.pem" \
     -name "$NAME" -out "$TMP/cert.p12" \
     -passout pass:"$P12PASS"
 
 echo "Importing into login keychain..."
-security import "$TMP/cert.p12" -k "$KEYCHAIN" -T /usr/bin/codesign -A -P "$P12PASS"
+security import "$TMP/cert.p12" -k "$KEYCHAIN" -T /usr/bin/codesign -P "$P12PASS"
 
-# Allow codesign and SecurityAgent to use the key without prompting.
-security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "" "$KEYCHAIN" >/dev/null 2>&1 || true
-
+# Leave all other keychain ACLs untouched. macOS may prompt on first use.
 echo ""
 echo "Done. Verify with: security find-identity -v -p codesigning"
 echo "Then rebuild: ./Scripts/make-app-bundle.sh"

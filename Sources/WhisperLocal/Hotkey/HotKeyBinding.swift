@@ -16,8 +16,8 @@ struct HotKeyBinding: Equatable {
         self.modifierFlagsRaw = modifierFlags.rawValue
     }
 
-    /// Default binding: modifier-only push-to-talk using ⌥⌘ (Option + Command).
-    static let `default` = HotKeyBinding(keyCode: nil, modifierFlags: [.option, .command])
+    var isDoubleControl: Bool { keyCode == nil && modifierFlags == .control }
+    static let `default` = HotKeyBinding(keyCode: nil, modifierFlags: .control)
 
     /// Stored under `"key"`, omitted in modifier-only mode. The legacy format
     /// always stored `"keyCode"`, with `0` meaning modifier-only.

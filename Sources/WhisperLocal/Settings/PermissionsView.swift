@@ -13,7 +13,7 @@ struct PermissionsView: View {
                     status = PermissionsManager.current()
                 }
             }
-            row("Accessibility (pasting)", granted: status.accessibility) {
+            row("Accessibility (insert text)", granted: status.accessibility) {
                 PermissionsManager.openAccessibilitySettings()
             }
             row("Input Monitoring (hotkey)", granted: status.inputMonitoring) {

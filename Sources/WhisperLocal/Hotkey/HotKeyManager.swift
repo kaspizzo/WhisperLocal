@@ -3,7 +3,7 @@ import HotKey
 
 /// Manages a single global hotkey binding.
 ///
-/// Two modes are supported, determined by the active `HotKeyBinding`:
+/// - **Double Control**: toggle on two isolated taps of Control.
 /// - **Modifier-only push-to-talk**: `keyCode == nil` with a non-empty modifier set.
 ///   Uses `NSEvent.addGlobalMonitorForEvents(.flagsChanged)` to detect when the
 ///   full modifier combo is held or released.
@@ -18,6 +18,7 @@ final class HotKeyManager {
 
     private var hotKey: HotKey?
     private var modifierMonitor: Any?
+    private var taps = DoubleControl()
     private var modifierHeld: Bool = false
     private var binding: HotKeyBinding
 
@@ -43,6 +44,14 @@ final class HotKeyManager {
     private func installModifierOnlyMonitor(flags: NSEvent.ModifierFlags) {
         modifierMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             guard let self else { return }
+            if self.binding.isDoubleControl {
+                if self.taps.update(key: event.keyCode, flags: event.modifierFlags,
+                                    time: event.timestamp,
+                                    count: CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)) {
+                    self.onPressed?()
+                }
+                return
+            }
             let isHeld = event.modifierFlags
                 .intersection(.deviceIndependentFlagsMask)
                 .isSuperset(of: flags)
@@ -65,6 +74,7 @@ final class HotKeyManager {
     }
 
     private func teardown() {
+        taps = DoubleControl()
         hotKey = nil
         if let m = modifierMonitor { NSEvent.removeMonitor(m) }
         modifierMonitor = nil

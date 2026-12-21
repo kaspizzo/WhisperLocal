@@ -54,12 +54,16 @@ struct SettingsView: View {
                 Button("Reset to default") {
                     hotkey = .default
                 }
-                Picker("Mode", selection: $recordingMode) {
-                    ForEach(RecordingMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
+                if hotkey.isDoubleControl {
+                    Text("Tap Control twice to start or stop.")
+                } else {
+                    Picker("Mode", selection: $recordingMode) {
+                        ForEach(RecordingMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
                     }
+                    .pickerStyle(.menu)
                 }
-                .pickerStyle(.menu)
             }
             Section("Post-processing") {
                 Toggle("Clean transcript with local LLM", isOn: $llmEnabled)

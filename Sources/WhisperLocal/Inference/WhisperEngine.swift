@@ -84,8 +84,8 @@ actor WhisperEngine: Transcribing {
         let config = WhisperKitConfig(
             model: modelName,
             modelFolder: modelFolderURL.path,
-            verbose: true,
-            logLevel: .info,
+            verbose: false,
+            logLevel: .none,
             load: true,
             download: false
         )
@@ -113,17 +113,8 @@ actor WhisperEngine: Transcribing {
             language: language,
             detectLanguage: language == nil
         )
-        do {
-            let results = try await box.value.transcribe(audioArray: samples, decodeOptions: options)
-            let text = results
-                .map(\.text)
-                .joined(separator: " ")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            Log.sensitive("WhisperEngine:transcript = \(text)")
-            return text
-        } catch {
-            Log.info("WhisperEngine:transcribe failed: \(error)")
-            throw error
-        }
+        let results = try await box.value.transcribe(audioArray: samples, decodeOptions: options)
+        return results.map(\.text).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

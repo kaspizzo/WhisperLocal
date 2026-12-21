@@ -1,71 +1,57 @@
 import AppKit
-import Carbon.HIToolbox
+import ApplicationServices
 
-struct PasteboardSnapshot: Sendable {
-    let items: [[NSPasteboard.PasteboardType: Data]]
+/// Keep references to the original controls, never their text or clipboard contents.
+struct InsertionTarget: Equatable {
+    let pid: pid_t
+    let window: AXUIElement
+    let field: AXUIElement
 
-    static func capture(from pasteboard: NSPasteboard) -> PasteboardSnapshot {
-        let items = pasteboard.pasteboardItems ?? []
-        let snapshot: [[NSPasteboard.PasteboardType: Data]] = items.map { item in
-            var dict: [NSPasteboard.PasteboardType: Data] = [:]
-            for type in item.types {
-                if let data = item.data(forType: type) {
-                    dict[type] = data
-                }
-            }
-            return dict
-        }
-        return PasteboardSnapshot(items: snapshot)
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.pid == rhs.pid && CFEqual(lhs.window, rhs.window) && CFEqual(lhs.field, rhs.field)
     }
 
-    func restore(to pasteboard: NSPasteboard) {
-        pasteboard.clearContents()
-        let newItems: [NSPasteboardItem] = items.map { dict in
-            let item = NSPasteboardItem()
-            for (type, data) in dict {
-                item.setData(data, forType: type)
-            }
-            return item
-        }
-        pasteboard.writeObjects(newItems)
+    @MainActor
+    static func focused() -> Self? {
+        guard AXIsProcessTrusted(),
+              let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.3)
+        guard let window = element(app, kAXFocusedWindowAttribute),
+              let field = element(app, kAXFocusedUIElementAttribute),
+              let owner = element(field, kAXWindowAttribute), CFEqual(owner, window)
+        else { return nil }
+
+        var fieldPID: pid_t = 0
+        var subrole: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(field, kAXSubroleAttribute as CFString, &subrole)
+        var writable = DarwinBoolean(false)
+        guard AXUIElementGetPid(field, &fieldPID) == .success, fieldPID == pid,
+              status == .attributeUnsupported || status == .noValue ||
+                (status == .success && subrole as? String != kAXSecureTextFieldSubrole),
+              AXUIElementIsAttributeSettable(field, kAXSelectedTextAttribute as CFString, &writable) == .success,
+              writable.boolValue else { return nil }
+        return Self(pid: pid, window: window, field: field)
+    }
+
+    private static func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
+        var result: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(parent, attribute as CFString, &result) == .success,
+              let result, CFGetTypeID(result) == AXUIElementGetTypeID() else { return nil }
+        return (result as! AXUIElement)
     }
 }
 
 @MainActor
-final class TextInjector {
-    func inject(_ text: String) {
-        let pb = NSPasteboard.general
-        let snapshot = PasteboardSnapshot.capture(from: pb)
-
-        pb.clearContents()
-        pb.setString(text, forType: .string)
-        // nspasteboard.org convention: clipboard managers skip transient
-        // content, so dictations don't pile up in their history.
-        pb.setData(Data(), forType: .transient)
-        let ownChangeCount = pb.changeCount
-
-        postCommandV()
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            // If anything was copied in the meantime, it is newer than the
-            // snapshot — keep it.
-            guard pb.changeCount == ownChangeCount else { return }
-            snapshot.restore(to: pb)
-        }
+struct TextInjector {
+    var capture: @MainActor () -> InsertionTarget? = InsertionTarget.focused
+    var write: @MainActor (AXUIElement, String) -> Bool = { field, text in
+        AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString) == .success
     }
 
-    private func postCommandV() {
-        let source = CGEventSource(stateID: .combinedSessionState)
-        let vKey: CGKeyCode = CGKeyCode(kVK_ANSI_V)
-        let down = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: true)
-        down?.flags = .maskCommand
-        let up = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false)
-        up?.flags = .maskCommand
-        down?.post(tap: .cghidEventTap)
-        up?.post(tap: .cghidEventTap)
+    func inject(_ text: String, into target: InsertionTarget?) -> Bool {
+        guard let target, capture() == target else { return false }
+        // Even a focus switch after validation cannot redirect this write to another control.
+        return write(target.field, text)
     }
-}
-
-extension NSPasteboard.PasteboardType {
-    static let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
 }

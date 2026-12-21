@@ -77,6 +77,7 @@ struct HotKeyCaptureView: NSViewRepresentable {
         }
 
         private func describe(binding: HotKeyBinding) -> String {
+            if binding.isDoubleControl { return "Control twice (⌃ ⌃)" }
             var parts = [binding.modifierFlags.description]
             if let keyCode = binding.keyCode {
                 parts.append(Key(carbonKeyCode: keyCode)?.description ?? "key(\(keyCode))")

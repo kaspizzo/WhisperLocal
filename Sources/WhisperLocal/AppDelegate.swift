@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay: overlay
         )
         c.llmEnabled = Preferences.llmEnabled
-        c.recordingMode = Preferences.recordingMode
+        c.recordingMode = Preferences.hotkey.isDoubleControl ? .toggle : Preferences.recordingMode
         recorder.inputDeviceUID = Preferences.inputDeviceUID
         controller = c
 
@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] state in
                 let iconState: MenuBarController.IconState = {
                     switch state {
-                    case .idle:                       return .idle
+                    case .idle, .failed:                       return .idle
                     case .recording:                  return .recording
                     case .transcribing, .postProcessing, .injecting: return .working
                     }
@@ -75,7 +75,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mgr.onReleased = { Task { @MainActor in await c.handleHotKey(pressed: false) } }
         hotKeys = mgr
 
-        settingsWindow.onHotkeyChange = { [weak self] new in self?.hotKeys?.update(binding: new) }
+        settingsWindow.onHotkeyChange = { [weak self] new in
+            self?.controller?.recordingMode = new.isDoubleControl ? .toggle : Preferences.recordingMode
+            self?.hotKeys?.update(binding: new)
+        }
         settingsWindow.onLLMChange = { [weak self] new in self?.controller?.llmEnabled = new }
         settingsWindow.onInputDeviceChange = { [weak self] uid in self?.recorder.inputDeviceUID = uid }
         settingsWindow.onRecordingModeChange = { [weak self] mode in self?.controller?.recordingMode = mode }
@@ -89,6 +92,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         Log.info("WhisperLocal launched")
+        let permissions = PermissionsManager.current()
+        if !permissions.accessibility || !permissions.inputMonitoring || !permissions.microphone {
+            settingsWindow.show()
+        }
 
         Self.modelStatus.modelName = whisper.modelName
 

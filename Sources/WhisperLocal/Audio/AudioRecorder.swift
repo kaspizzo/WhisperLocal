@@ -39,7 +39,7 @@ final class AudioRecorder: NSObject, @unchecked Sendable, Recording {
     /// Cap at 60 seconds of audio to bound memory usage.
     private static let maxSamples = sampleRate * 60
 
-    private let captureQueue = DispatchQueue(label: "io.github.marco-scheffler.WhisperLocal.capture")
+    private let captureQueue = DispatchQueue(label: "io.github.kaspizzo.WhisperLocal.capture")
     private var session: AVCaptureSession?
     private var runtimeErrorObserver: NSObjectProtocol?
 
@@ -91,7 +91,7 @@ final class AudioRecorder: NSObject, @unchecked Sendable, Recording {
         session.commitConfiguration()
 
         runtimeErrorObserver = NotificationCenter.default.addObserver(
-            forName: .AVCaptureSessionRuntimeError,
+            forName: AVCaptureSession.runtimeErrorNotification,
             object: session,
             queue: .main
         ) { notification in

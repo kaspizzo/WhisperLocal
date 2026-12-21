@@ -11,8 +11,7 @@ final class HotKeyBindingTests: XCTestCase {
     func testDefault() {
         let def = HotKeyBinding.default
         XCTAssertNil(def.keyCode)
-        XCTAssertTrue(def.modifierFlags.contains(.option))
-        XCTAssertTrue(def.modifierFlags.contains(.command))
+        XCTAssertTrue(def.isDoubleControl)
     }
 
     // Key code 0 is the A key, not "no key".

@@ -46,7 +46,7 @@ struct OverlayView: View {
         case .recording: return "Recording\u{2026}"
         case .transcribing: return "Transcribing\u{2026}"
         case .postProcessing: return "Cleaning up\u{2026}"
-        case .injecting: return "Pasting"
+        case .injecting: return "Inserting"
         case .error(let msg): return msg
         }
     }
