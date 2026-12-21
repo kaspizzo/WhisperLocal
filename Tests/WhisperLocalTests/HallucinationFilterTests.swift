@@ -2,9 +2,10 @@ import XCTest
 @testable import WhisperLocal
 
 final class HallucinationFilterTests: XCTestCase {
-    func testTrailingVielenDankAfterContentIsRemoved() {
-        let input = "Das ist ein normaler Satz. Vielen Dank."
-        XCTAssertEqual(HallucinationFilter.strip(input), "Das ist ein normaler Satz.")
+    func testPoliteSignOffIsKept() {
+        for input in ["Schick mir die Datei. Vielen Dank!", "Send it over. Thanks.", "See you. Thank you."] {
+            XCTAssertEqual(HallucinationFilter.strip(input), input)
+        }
     }
 
     func testStandaloneVielenDankIsKept() {
@@ -31,7 +32,7 @@ final class HallucinationFilterTests: XCTestCase {
     }
 
     func testMultipleTrailingJunkPeeled() {
-        let input = "Der eigentliche Inhalt. Vielen Dank. Thanks for watching!"
+        let input = "Der eigentliche Inhalt. Vielen Dank fürs Zuschauen. Thanks for watching!"
         XCTAssertEqual(HallucinationFilter.strip(input), "Der eigentliche Inhalt.")
     }
 

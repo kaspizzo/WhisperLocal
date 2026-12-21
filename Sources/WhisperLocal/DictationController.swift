@@ -201,8 +201,7 @@ final class DictationController: ObservableObject {
             return
         }
 
-        // Strip known Whisper hallucinations (subtitle credits, trailing "Vielen
-        // Dank") as a safety net in case any slipped past the silence trim.
+        // Filter known subtitle credits and video outros after trimming.
         let raw = HallucinationFilter.strip(transcript)
 
         if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

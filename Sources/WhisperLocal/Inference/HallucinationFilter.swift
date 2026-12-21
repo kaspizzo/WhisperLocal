@@ -8,9 +8,8 @@ import Foundation
 /// - **Always junk** — subtitle credits ("Untertitel der Amara.org-Community",
 ///   "Thanks for watching") that never occur in real dictation. Removed
 ///   wherever they appear at the end, even if they are the whole transcript.
-/// - **Trailing junk** — polite sign-offs ("Vielen Dank", "Thank you") that
-///   *can* be real speech. Removed only when they trail other content, so a
-///   deliberate standalone "Vielen Dank." is preserved.
+/// - **Trailing junk** — video outros and subtitle fragments after real
+///   speech. Preserve ordinary sign-offs such as "Vielen Dank" in messages.
 enum HallucinationFilter {
     /// Subtitle/credit boilerplate — removed unconditionally at the tail.
     private static let alwaysJunk: Set<String> = [
@@ -32,16 +31,13 @@ enum HallucinationFilter {
         "like and subscribe",
     ]
 
-    /// Polite sign-offs — removed only when they trail other content.
+    /// Video-specific boilerplate following other content.
     private static let trailingJunk: Set<String> = [
-        "vielen dank",
         "vielen dank fürs zuschauen",
         "vielen dank für's zuschauen",
         "danke fürs zuschauen",
         "danke für's zuschauen",
         "untertitel",
-        "thank you",
-        "thanks",
     ]
 
     static func strip(_ text: String) -> String {
