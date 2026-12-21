@@ -26,7 +26,7 @@ VERSION_NUMBER="${VERSION#v}"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION_NUMBER" Resources/Info.plist
 
 echo "==> Building and signing"
-./Scripts/make-app-bundle.sh
+RELEASE_BUILD=1 ./Scripts/make-app-bundle.sh
 
 # Verify Developer ID signing actually happened. Capture into a variable first
 # so `set -o pipefail` doesn't misread a SIGPIPE from grep -q closing stdin as
@@ -97,9 +97,9 @@ Install:
 
 See the README for full usage docs.
 EOF
-gh release create "$VERSION" "$DIST_ZIP" \
+gh release create "$VERSION" "$DIST_ZIP" --repo kaspizzo/WhisperLocal \
     --title "WhisperLocal ${VERSION_NUMBER}" \
     --notes-file "$NOTES_FILE"
 
 rm -f "$NOTES_FILE"
-echo "Done. https://github.com/marco-scheffler/WhisperLocal/releases/tag/${VERSION}"
+echo "Done. https://github.com/kaspizzo/WhisperLocal/releases/tag/${VERSION}"

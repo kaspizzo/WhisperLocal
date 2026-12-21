@@ -3,7 +3,7 @@ import Foundation
 struct ModelStore {
     let bundleId: String
 
-    init(bundleId: String = "io.github.marco-scheffler.WhisperLocal") {
+    init(bundleId: String = "io.github.kaspizzo.WhisperLocal") {
         self.bundleId = bundleId
     }
 

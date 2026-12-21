@@ -58,7 +58,7 @@ When you first open WhisperLocal you'll be asked for three permissions. Grant al
 | **Accessibility** | System Settings → Privacy & Security → Accessibility | Insert text into the original field with AXSelectedText |
 | **Input Monitoring** | System Settings → Privacy & Security → Input Monitoring | Listen for the global hotkey |
 
-The first transcription takes ~2–5 minutes because the Whisper model (~600 MB) downloads from HuggingFace into `~/Library/Application Support/io.github.marco-scheffler.WhisperLocal/Models/`. The progress is visible in the floating overlay and under Settings → Whisper model. Every subsequent transcription is sub-second.
+The first transcription takes ~2–5 minutes because the Whisper model (~600 MB) downloads from HuggingFace into `~/Library/Application Support/io.github.kaspizzo.WhisperLocal/Models/`. The progress is visible in the floating overlay and under Settings → Whisper model. Every subsequent transcription is sub-second.
 
 ## Usage modes
 
@@ -89,8 +89,7 @@ Click the menu bar icon → **Settings…**
 
 - **Nothing leaves your Mac at runtime.** Whisper runs locally via CoreML. The optional LLM cleanup uses Apple's on-device FoundationModels which run in a sandboxed XPC process. Audio is never transmitted.
 - The app does not collect analytics or send crash reports.
-- **Update check:** only when you pick **Check for Updates…** in the menu bar menu, the app asks GitHub's public API for the latest release (`api.github.com/repos/marco-scheffler/WhisperLocal/releases/latest`). It never checks on its own, and nothing about you or your Mac is sent beyond what any HTTPS request carries.
-- **First-launch download:** the Whisper model (~600 MB) and its tokenizer are fetched from `argmaxinc/whisperkit-coreml` and `openai/whisper-large-v3` on HuggingFace and cached in `~/Library/Application Support/io.github.marco-scheffler.WhisperLocal/Models/`. After that the only network request is the manual update check.
+- **First-launch download:** the Whisper model (~600 MB) and its tokenizer are fetched from `argmaxinc/whisperkit-coreml` and `openai/whisper-large-v3` on HuggingFace and cached in `~/Library/Application Support/io.github.kaspizzo.WhisperLocal/Models/`. The application has no update client. Pull updates from this fork and rebuild locally.
 - **Local LLM model:** none. FoundationModels is a system framework — its weights ship with macOS and are shared across apps.
 - **Text insertion** uses the Accessibility API. The app checks the original process, window and field before writing. It discards text when focus differs or the field rejects the write. Dictation does not touch the clipboard. The Copy button in Logs only copies diagnostics, which exclude transcript content.
 
@@ -187,7 +186,7 @@ WhisperLocal/
 | Script | What it does |
 |---|---|
 | `Scripts/create-dev-cert.sh` | One-time. Creates a self-signed `WhisperLocal Dev` code-signing certificate in your login keychain. Idempotent. |
-| `Scripts/make-app-bundle.sh` | Build the release binary, wrap it into `WhisperLocal.app`, write `Contents/PkgInfo`, sign with the strongest identity available (env override → Developer ID → self-signed → ad-hoc). |
+| `Scripts/make-app-bundle.sh` | Build the release binary, wrap it into `WhisperLocal.app`, write `Contents/PkgInfo`, sign with the configured identity (env override → local dev → Developer ID → ad-hoc). |
 | `Scripts/install.sh` | `make-app-bundle.sh` + stop any running instance + copy to `/Applications`. Daily dev workflow. |
 | `Scripts/generate-icon.sh` | Render `Resources/AppIcon.icns` from `Scripts/GenerateIcon.swift` (AppKit drawing). |
 | `Scripts/notarize.sh` | Submit a built `.app` to Apple's notarization service and staple the ticket. Requires Developer ID signing + a stored credential profile. |
@@ -204,7 +203,6 @@ WhisperLocal/
 | `transcribe failed: CancellationError()` | Fixed in `573ef0b` — silence-monitor self-cancellation. If you're seeing this on master, file an issue. |
 | Permissions reset on every rebuild | You're signing ad-hoc. Run `./Scripts/create-dev-cert.sh` once and rebuild. |
 | App doesn't launch at login | System Settings → General → Login Items & Extensions → approve `WhisperLocal`. |
-| Gatekeeper blocks "Unidentified developer" | You downloaded a self-built `.app` rather than the notarized release zip. Right-click → Open → Open in the dialog. Or download from [Releases](https://github.com/marco-scheffler/WhisperLocal/releases/latest). |
 | spctl says "rejected (the code is valid but does not seem to be an app)" | Means `Info.plist` is missing `CFBundlePackageType=APPL` and/or `CFBundleExecutable`. Fixed since v0.1.1. |
 
 ## Notarized releases (maintainers)
@@ -246,12 +244,12 @@ The release notes are auto-generated from a template inside `release.sh` — edi
 
 ### Signing identity priority in `make-app-bundle.sh`
 
-1. `$SIGN_IDENTITY` env var if set (used by `release.sh`)
-2. `Developer ID Application: ...` certificate in keychain → hardened runtime + entitlements
-3. Self-signed `WhisperLocal Dev` (from `create-dev-cert.sh`) → no hardened runtime
-4. Ad-hoc
+1. Explicit `$SIGN_IDENTITY` override
+2. Local `WhisperLocal Dev` certificate for development builds
+3. Developer ID Application certificate
+4. Ad-hoc signing for local builds without a certificate
 
-So daily dev (`./Scripts/install.sh`) uses the self-signed identity automatically, and release builds upgrade to Developer ID automatically. You don't have to flip flags.
+Local and Developer ID signatures use the hardened runtime and microphone entitlement. A signing error stops the build. The release script skips the local certificate and requires Developer ID signing.
 
 ## Re-skinning the icon
 

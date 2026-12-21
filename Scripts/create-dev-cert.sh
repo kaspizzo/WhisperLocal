@@ -12,9 +12,15 @@ umask 077
 NAME="WhisperLocal Dev"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
-if security find-identity -v -p codesigning | grep -q "$NAME"; then
+# A local self-signed identity need not be trusted system-wide.
+if security find-identity -p codesigning "$KEYCHAIN" | grep -F "\"$NAME\"" >/dev/null; then
     echo "Identity '$NAME' already exists. Nothing to do."
     exit 0
+fi
+
+if security find-certificate -c "$NAME" "$KEYCHAIN" >/dev/null 2>&1; then
+    echo "Certificate '$NAME' exists without a usable signing identity. Check Keychain Access." >&2
+    exit 1
 fi
 
 TMP="$(mktemp -d)"
@@ -60,5 +66,5 @@ security import "$TMP/cert.p12" -k "$KEYCHAIN" -T /usr/bin/codesign -P "$P12PASS
 
 # Leave all other keychain ACLs untouched. macOS may prompt on first use.
 echo ""
-echo "Done. Verify with: security find-identity -v -p codesigning"
+echo "Done. Verify with: security find-identity -p codesigning"
 echo "Then rebuild: ./Scripts/make-app-bundle.sh"

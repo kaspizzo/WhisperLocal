@@ -9,7 +9,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform: macOS 15+](https://img.shields.io/badge/Platform-macOS%2015%2B-blue.svg)](#requirements)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-required-black.svg)](#requirements)
-[![Latest Release](https://img.shields.io/github/v/release/marco-scheffler/WhisperLocal)](https://github.com/marco-scheffler/WhisperLocal/releases/latest)
 
 Local-first speech-to-text for macOS. **No cloud. No account. No telemetry.**
 
@@ -28,12 +27,11 @@ This fork uses the macOS Accessibility API to insert text directly into a suppor
 - 🇩🇪🇬🇧 **German + English** with auto-detection
 - 🧠 **Apple Intelligence cleanup** removes "ähm", fixes punctuation (optional)
 - 🔒 **Local processing** — speech and text stay on your Mac
-- ⚡️ **Sub-second latency** on Apple Silicon thanks to CoreML
 - 🎨 **Looks like a Mac app should** — menu bar icon, floating overlay, native settings
 
 ## Install
 
-The signed download linked above is the upstream app. Build this fork from source to use double Control and direct insertion. Its bundle ID is `io.github.kaspizzo.WhisperLocal`, so macOS asks for its own permissions.
+Build this fork from source. Its bundle ID is `io.github.kaspizzo.WhisperLocal`, so macOS asks for its own permissions.
 
 ```bash
 git clone https://github.com/kaspizzo/WhisperLocal.git
@@ -57,14 +55,13 @@ Keep the same field focused. Secure fields and apps without writable Accessibili
 
 Every setting — hotkey, language, microphone, post-processing, autostart — lives in the menu bar icon's **Settings…** window.
 
-The menu shows the installed version; **Check for Updates…** tells you whether a newer release is out and opens its download page.
+The menu shows the installed version. The app does not check for updates. To update, pull changes from this fork and rebuild.
 
 ## Privacy
 
 - Whisper runs locally via [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) (CoreML)
 - LLM cleanup uses Apple's on-device [FoundationModels](https://developer.apple.com/documentation/foundationmodels)
 - The Whisper model is downloaded once from HuggingFace; everything else stays on your Mac
-- **Check for Updates…** in the menu asks GitHub for the latest release, only when you click it
 - No analytics or crash reporting. Diagnostic logs omit transcripts.
 - [Read the privacy section in the docs](docs/DEVELOPMENT.md#privacy) for details
 
@@ -77,7 +74,7 @@ The menu shows the installed version; **Check for Updates…** tells you whether
 ## More
 
 - 📖 **[Developer & maintainer docs](docs/DEVELOPMENT.md)** — architecture, all settings, troubleshooting, release process
-- 🐛 **[Issues](https://github.com/marco-scheffler/WhisperLocal/issues)** — bug reports & ideas welcome
+- 🐛 **[Issues](https://github.com/kaspizzo/WhisperLocal/issues)** — bug reports & ideas welcome
 - 📄 **[License](LICENSE)** — MIT
 
 ---
