@@ -10,6 +10,14 @@ struct OverlayView: View {
                 Text(label)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .lineLimit(1)
+                if state.phase == .result {
+                    Spacer()
+                    Button("Kopieren") { state.copyResult?() }
+                        .buttonStyle(.borderedProminent)
+                    Button { state.dismissResult?() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Verwerfen")
+                }
                 if state.phase == .recording, let seconds = state.countdown {
                     Spacer()
                     Text("Stops in \(seconds)s")
@@ -17,7 +25,13 @@ struct OverlayView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            if state.phase == .recording && !state.preview.isEmpty {
+            if state.phase == .result {
+                ScrollView {
+                    Text(verbatim: state.result)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: 62)
+            } else if state.phase == .recording && !state.preview.isEmpty {
                 Text(verbatim: state.preview)
                     .font(.system(size: 16))
                     .lineLimit(3)
@@ -46,6 +60,8 @@ struct OverlayView: View {
                 .animation(.easeOut(duration: 0.1), value: state.level)
         case .injecting:
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .result:
+            Image(systemName: "doc.on.doc")
         case .error:
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
         case .hidden:
@@ -64,6 +80,7 @@ struct OverlayView: View {
         case .postProcessing: return "Cleaning up\u{2026}"
         case .summarizing: return "Summarizing…"
         case .injecting: return "Inserting"
+        case .result: return "Diktat zum Kopieren"
         case .error(let msg): return msg
         }
     }

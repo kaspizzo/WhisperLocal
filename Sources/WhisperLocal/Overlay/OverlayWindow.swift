@@ -5,6 +5,7 @@ import SwiftUI
 final class OverlayWindow {
     let state = OverlayState()
     private let panel: NSPanel
+    private var expiry: Task<Void, Never>?
 
     init() {
         panel = NSPanel(
@@ -20,12 +21,34 @@ final class OverlayWindow {
         panel.isMovableByWindowBackground = true
         panel.isFloatingPanel = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        state.dismissResult = { [weak self] in self?.dismissResult() }
+        state.copyResult = { [weak self] in
+            guard let self, self.state.phase == .result, !self.state.result.isEmpty else { return }
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            if pasteboard.setString(self.state.result, forType: .string) { self.dismissResult() }
+        }
         panel.contentView = NSHostingView(rootView: OverlayView(state: state))
         positionBottomCenter()
     }
 
+    func offerCopy(_ text: String) {
+        expiry?.cancel()
+        state.result = text
+        state.phase = .result
+        show()
+        expiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            self?.dismissResult()
+        }
+    }
+
+    func dismissResult() {
+        if state.phase == .result { hide() }
+    }
+
     func show() {
-        if state.phase == .recording {
+        if state.phase == .recording || state.phase == .result {
             panel.setContentSize(NSSize(width: 510, height: 132))
         } else {
             panel.setContentSize(NSSize(width: 350, height: 54))
@@ -43,6 +66,9 @@ final class OverlayWindow {
     }
 
     func hide() {
+        expiry?.cancel()
+        expiry = nil
+        state.result = ""
         panel.orderOut(nil)
         state.phase = .hidden
         clearPreview()

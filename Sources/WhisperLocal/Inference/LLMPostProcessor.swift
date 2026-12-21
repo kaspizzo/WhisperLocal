@@ -49,12 +49,16 @@ actor LLMPostProcessor: TextCleaning {
         content. Do not translate. Detect the input language (German or English) and stay in it. Output the \
         cleaned text only, no preface, no quotes, no preamble like "Here is the cleaned text:".
         """
-        let session = LanguageModelSession(instructions: instructions)
+        let address = """
+        Preserve the speaker's and recipient's perspective, including informal imperatives.
+        Keep German du, ihr or Sie exactly as spoken. Never introduce a new form of address.
+        For example, "Bitte bring die Unterlagen mit" stays "Bitte bring die Unterlagen mit."
+        """
+        let session = LanguageModelSession(instructions: instructions + "\n" + address)
         let cleaned = await Self.withTimeout(seconds: timeoutSeconds, fallback: text) {
             do {
                 let response = try await session.respond(to: text)
-                let value = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                return value.isEmpty ? text : value
+                return AddressForm.checked(response.content, original: text)
             } catch {
                 return text
             }

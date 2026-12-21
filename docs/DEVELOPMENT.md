@@ -55,10 +55,10 @@ When you first open WhisperLocal you'll be asked for three permissions. Grant al
 | Permission | Where | Why |
 |---|---|---|
 | **Microphone** | System prompt | Capture your audio |
-| **Accessibility** | System Settings → Privacy & Security → Accessibility | Insert text into the original field with AXSelectedText |
+| **Accessibility** | System Settings → Privacy & Security → Accessibility | Verify focus and insert text into the original field |
 | **Input Monitoring** | System Settings → Privacy & Security → Input Monitoring | Listen for the global hotkey |
 
-The first transcription takes ~2–5 minutes because the Whisper model (~600 MB) downloads from HuggingFace into `~/Library/Application Support/io.github.kaspizzo.WhisperLocal/Models/`. The progress is visible in the floating overlay and under Settings → Whisper model. Every subsequent transcription is sub-second.
+The first transcription takes ~2–5 minutes because the Whisper model (~600 MB) downloads from HuggingFace into `~/Library/Application Support/io.github.kaspizzo.WhisperLocal/Models/`. The progress is visible in the floating overlay and under Settings → Whisper model. Later launches reuse the cached model.
 
 ## Usage modes
 
@@ -87,11 +87,12 @@ Click the menu bar icon → **Settings…**
 
 ## Privacy
 
-- **Nothing leaves your Mac at runtime.** Whisper runs locally via CoreML. The optional LLM cleanup uses Apple's on-device FoundationModels which run in a sandboxed XPC process. Audio is never transmitted.
+- **Speech recognition and text processing run locally.** Whisper runs locally via CoreML. The optional LLM cleanup uses Apple's on-device FoundationModels which run in a sandboxed XPC process. Audio is never transmitted.
 - The app does not collect analytics or send crash reports.
 - **First-launch download:** the Whisper model (~600 MB) and its tokenizer are fetched from `argmaxinc/whisperkit-coreml` and `openai/whisper-large-v3` on HuggingFace and cached in `~/Library/Application Support/io.github.kaspizzo.WhisperLocal/Models/`. The application has no update client. Pull updates from this fork and rebuild locally.
-- **Local LLM model:** none. FoundationModels is a system framework — its weights ship with macOS and are shared across apps.
-- **Text insertion** uses the Accessibility API. The app checks the original process, window and field before writing. It discards text when focus differs or the field rejects the write. Dictation does not touch the clipboard. The Copy button in Logs only copies diagnostics, which exclude transcript content.
+- **Local language model** uses Apple’s Foundation Models framework when available. Both cleanup and summary fall back to the transcript if the German pronoun check detects a different form of address. This is a heuristic.
+- **Text insertion** uses the Accessibility API. The app checks the original process, window and field before writing. It offers a manual copy if the target is missing, changes or rejects the write. The result stays in memory for up to 60 seconds, until dismissal or the next take. The clipboard changes only on an explicit copy.
+- **Apple Messages** exposes a message composer without a writable selection. The app directs Unicode events to the system Messages process and checks the message body, window and conversation context before each chunk. It flattens line breaks and sends no Return key. Delivery is asynchronous and cannot be guaranteed. A focus change during insertion can leave a partial draft.
 
 ## Architecture
 
@@ -116,8 +117,8 @@ Click the menu bar icon → **Settings…**
 | Capture | `AudioRecorder` | `AVCaptureSession` delivering 16 kHz mono float32. Selectable input device. Opens only that device, so Bluetooth headphones stay in A2DP while another mic is used. RMS level publisher for the overlay. |
 | Hotkey | `HotKeyManager` | `soffes/HotKey` for key combos; global `NSEvent.flagsChanged` monitor for modifier-only push-to-talk. |
 | STT | `WhisperEngine` | Actor wrapping `WhisperKit`. Downloads `large-v3-v20240930_626MB` on first use via `WhisperKit.download(progressCallback:)`. |
-| Cleanup | `LLMPostProcessor` | `FoundationModels.LanguageModelSession`. 3 s timeout via `TaskGroup` race — falls back to raw transcript. |
-| Injection | `TextInjector` | Check the original focus and write AXSelectedText directly to the captured element. |
+| Cleanup | `LLMPostProcessor` | `FoundationModels.LanguageModelSession`. 3 s cleanup or 6 s summary timeout. Falls back to the original transcript. |
+| Injection | `TextInjector` | Check the original focus and write AXSelectedText or use the Messages composer route. |
 | State machine | `DictationController` | `@MainActor` with `Published var state`. Drives overlay phase, owns the silence monitor. |
 | UI | `OverlayWindow`, `OverlayView`, `OverlayState` | Borderless `NSPanel` at `.floating` level + non-activating, hosts SwiftUI view that observes the controller. |
 | | `MenuBarController` | `NSStatusItem` with SF Symbol that swaps based on dictation state. |

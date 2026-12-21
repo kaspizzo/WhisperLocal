@@ -76,11 +76,8 @@ final class DictationController: ObservableObject {
     private func startRecording() async {
         guard state == .idle else { return }
         do {
-            guard let focused = injector.capture() else {
-                await fail(message: "Select an editable field")
-                return
-            }
-            target = focused
+            overlay.dismissResult()
+            target = injector.capture()
             try recorder.start()
             state = .recording
             overlay.state.phase = .recording
@@ -230,7 +227,9 @@ final class DictationController: ObservableObject {
         overlay.state.phase = .injecting
         Log.info("DictationController:injecting \(text.count) chars")
         guard injector.inject(text, into: target) else {
-            await fail(message: "Could not insert safely")
+            target = nil
+            state = .idle
+            overlay.offerCopy(text)
             return
         }
 

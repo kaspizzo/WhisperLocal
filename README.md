@@ -4,7 +4,7 @@
 
 # WhisperLocal
 
-**Tap Control twice and speak. WhisperLocal inserts the transcript directly into the original text field.**
+**Tap Control twice and speak. WhisperLocal inserts the transcript into a supported field or offers it for copying.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform: macOS 15+](https://img.shields.io/badge/Platform-macOS%2015%2B-blue.svg)](#requirements)
@@ -18,11 +18,11 @@ Local-first speech-to-text for macOS. **No cloud. No account. No telemetry.**
 
 ## Why WhisperLocal?
 
-This fork uses the macOS Accessibility API to insert text directly into a supported field. It checks the app, window and field again after transcription. It discards the result if the target has changed. Dictation never reads or writes your clipboard.
+This fork uses the macOS Accessibility API to insert text directly into a supported field. It checks the app, window and field again after transcription. If the target changed or the field rejects the text, a small panel offers the result for copying. Only clicking **Kopieren** writes the transcript to your clipboard.
 
 ## Highlights
 
-- 🎙 **System-wide dictation** — works in fields that allow replacing the selected text through Accessibility
+- 🎙 **System-wide dictation** — starts anywhere, with automatic insertion in supported text fields
 - ⌨️ **Tap to start, stay silent to stop** — or push-to-talk if you prefer
 - 🇩🇪🇬🇧 **German + English** with auto-detection
 - 🧠 **Apple Intelligence cleanup** removes "ähm", fixes punctuation (optional)
@@ -44,14 +44,16 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full guide.
 
 ## How to use
 
-1. Focus a text field and tap **Control twice**. Disable macOS Dictation first if it uses the same shortcut.
+1. For automatic insertion, focus a text field first. Tap **Control twice**. Disable macOS Dictation first if it uses the same shortcut.
 2. Start speaking within 20 seconds. The floating panel shows recent words as a draft. You can turn it off in **Recording**.
 3. Tap Control twice again to finish immediately or pause for six seconds. The panel counts down the last three seconds. Speaking again resets the pause timer.
-4. Choose **After recording → Output** to keep the cleaned transcript (default) or get a short summary. The on-device language model runs once after you finish. If unavailable, WhisperLocal inserts the raw transcript.
+4. Choose **After recording → Output** to keep the cleaned transcript (default) or get a short summary. The on-device language model runs once after you finish. If unavailable, or if the rewrite changes the detected German form of address, WhisperLocal keeps the original transcript.
 
 In **Recording**, adjust the initial wait and the pause separately. For manual stop, set the initial wait to **Until recording limit** and the pause to **Only stop manually**. All recordings end at 60 seconds, including the initial wait.
 
-Keep the same field focused. Secure fields and apps without writable Accessibility text selections are unsupported. Choose a regular key combination in Settings to use push-to-talk.
+Keep the same field focused. Apple Messages receives Unicode text only in the message body. Line breaks become spaces. WhisperLocal never presses Return. For other apps, the field must allow writing to the selected text via Accessibility. Secure fields are excluded.
+
+Without a suitable field, click **Kopieren** to copy the result. The panel clears on dismissal, after 60 seconds or when you start another recording. Choose a regular key combination in Settings to use push-to-talk.
 
 Every setting — hotkey, language, microphone, post-processing, autostart — lives in the menu bar icon's **Settings…** window.
 
