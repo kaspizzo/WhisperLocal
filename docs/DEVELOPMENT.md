@@ -64,6 +64,8 @@ The first transcription takes ~2–5 minutes because the Whisper model (~600 MB)
 
 Toggle mode waits up to 20 seconds for the first words. After sustained sound it waits for a six-second pause. A second double tap stops the recording immediately. All modes stop after five minutes including lead-in. The Recording settings allow longer pauses or manual stop.
 
+Before each Whisper decode, `SpeechGate` checks for six active 10 ms frames within a 250 ms interval. Apple Sound Analysis then evaluates overlapping 975 ms windows locally. The first and last windows with speech confidence of at least 0.45 define the region to keep, with a half-second margin. Interior pauses are preserved. When the classifier is unavailable, the level check still applies. These checks reduce false transcriptions of ambient noise. They do not distinguish the speaker from another nearby voice.
+
 Live preview runs one WhisperKit pass at a time on up to ten seconds of recent audio. A new pass starts at most once per second when new activity arrives. The panel only shows the last few lines. Stopping capture cancels the draft and waits for it to finish before decoding the full take. Only the final transcript reaches Apple Intelligence and the original field. Preview text stays out of logs and clears on stop.
 
 The alternative is classic **Push-to-talk**: hold the hotkey while speaking, release to finish. Switch in Settings → Hotkey → Mode.
@@ -201,7 +203,7 @@ WhisperLocal/
 |---|---|
 | Overlay says "Too short — hold longer" but you held for 5 s | Look in Settings → Logs for `AudioRecorder` entries. Likely wrong input device — pick a specific mic in Settings → Microphone instead of "System default". |
 | "No signal from mic — muted elsewhere?" | The take is exact digital silence (`peakLevel=0.0000` in Settings → Logs): the system delivered no microphone signal at all. Seen during a Teams call with the mic muted (every mic read zeros for other apps) and with the built-in mic while the lid is closed. |
-| "No speech detected" | The take stayed below the silence threshold, or Whisper returned nothing. A low `peakLevel` in Settings → Logs means raising the input volume in System Settings → Sound → Input. If the level looks fine, try Settings → Language → German (auto-detect can mispick on short utterances). |
+| "No speech detected" | The take lacked sustained audio, the classifier found no speech, or Whisper returned nothing. A low `peakLevel` in Settings → Logs means raising the input volume in System Settings → Sound → Input. If the level looks fine, try Settings → Language → German (auto-detect can mispick on short utterances). |
 | Transcript comes out in English when you spoke German | Same as above. Set Language to German explicitly. |
 | `transcribe failed: CancellationError()` | Fixed in `573ef0b` — silence-monitor self-cancellation. If you're seeing this on master, file an issue. |
 | Permissions reset on every rebuild | You're signing ad-hoc. Run `./Scripts/create-dev-cert.sh` once and rebuild. |

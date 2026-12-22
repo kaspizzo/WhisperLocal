@@ -18,14 +18,23 @@ enum AudioTrimming {
         return samples
     }
 
-    /// Whether any part of `samples` reaches `threshold`. A take without any is
-    /// silence, and Whisper would invent text for it.
+    /// Require 60 ms of activity within 250 ms, allowing gaps between
+    /// consonants while rejecting isolated keyboard clicks.
     static func containsSignal(
         _ samples: [Float],
         sampleRate: Int = 16_000,
         threshold: Float = AudioTrimming.threshold
     ) -> Bool {
-        lastLoudEnd(in: samples, sampleRate: sampleRate, threshold: threshold) != nil
+        let size = max(1, sampleRate / 100)
+        var recent: UInt32 = 0
+        for start in stride(from: 0, to: samples.count, by: size) {
+            let frame = samples[start..<min(start + size, samples.count)]
+            let energy = frame.reduce(Float.zero) { $0 + $1 * $1 }
+            recent = (recent << 1) & ((1 << 25) - 1)
+            if energy >= threshold * threshold * Float(frame.count) { recent |= 1 }
+            if recent.nonzeroBitCount >= 6 { return true }
+        }
+        return false
     }
 
     /// Returns `samples` with trailing silence removed. A clip with no signal at

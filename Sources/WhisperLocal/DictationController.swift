@@ -184,10 +184,8 @@ final class DictationController: ObservableObject {
         }
 
         guard AudioTrimming.containsSignal(samples) else {
-            // A real microphone always picks up some noise. Exact zeros mean the
-            // system delivered no signal at all, e.g. while a call app such as
-            // Teams has the microphone muted, so say that instead of blaming
-            // the speaker.
+            // Distinguish an unavailable microphone from ordinary room noise
+            // and isolated clicks that fail the sustained level check.
             let digitalSilence = samples.allSatisfy { $0 == 0 }
             await fail(message: digitalSilence ? "No signal from mic — muted elsewhere?" : "No speech detected")
             return

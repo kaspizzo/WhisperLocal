@@ -109,6 +109,9 @@ actor WhisperEngine: Transcribing {
 
     /// A provisional result from a short rolling window. Avoid expensive retries.
     func preview(samples: [Float], language: String?) async throws -> String {
+        try Task.checkCancellation()
+        let audio = SpeechGate.prepare(samples)
+        guard !audio.isEmpty else { return "" }
         let box = try await pipeline()
         try Task.checkCancellation()
         let options = DecodingOptions(
@@ -116,11 +119,13 @@ actor WhisperEngine: Transcribing {
             sampleLength: 96, detectLanguage: language == nil, skipSpecialTokens: true,
             withoutTimestamps: true, windowClipTime: 0.3, concurrentWorkerCount: 1
         )
-        let results = try await box.value.transcribe(audioArray: AudioTrimming.trimLeadingSilence(samples), decodeOptions: options)
+        let results = try await box.value.transcribe(audioArray: audio, decodeOptions: options)
         return results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func transcribe(samples: [Float], language: String?) async throws -> String {
+        let samples = SpeechGate.prepare(samples)
+        guard !samples.isEmpty else { return "" }
         let box = try await pipeline()
         Log.info("WhisperEngine:transcribing \(samples.count) samples (\(Double(samples.count)/16000.0)s), language=\(language ?? "auto")")
         let options = DecodingOptions(
